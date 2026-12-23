@@ -37,7 +37,7 @@ function check(label, ok, detail='') {
       return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:'person-1',first_name:'Déborah',last_name:'MUTOMBO',preferred_name:null,birth_date:null,record_status:'active',verification_status:'to_confirm'}])});
     }
     if (path === '/rest/v1/v17_people' && req.method() === 'POST') return route.fulfill({status:201,body:''});
-    if (path.startsWith('/rest/v1/v17_people') && req.method() === 'PATCH') return route.fulfill({status:204,body:''});
+    if (path.startsWith('/rest/v1/v17_people') && req.method() === 'PATCH') return route.fulfill({status:200,body:''});
     return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({message:'Route de test inconnue: '+path})});
   });
   const errors=[]; page.on('pageerror',e=>errors.push(e.message));
