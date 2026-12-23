@@ -214,7 +214,9 @@ create trigger v17_activities_stamp before insert or update on public.v17_activi
 create trigger v17_offerings_stamp before insert or update on public.v17_offerings for each row execute function public.v17_stamp_actor();
 create trigger v17_secretariat_stamp before insert or update on public.v17_secretariat_records for each row execute function public.v17_stamp_actor();
 
-create trigger v17_people_audit after insert or update on public.v17_people for each row execute function public.v17_audit_operational_record();
+drop trigger if exists v17_people_operational_audit on public.v17_people;
+create trigger v17_people_operational_audit after insert or update on public.v17_people for each row execute function public.v17_audit_operational_record();
+drop trigger if exists v17_person_sacraments_audit on public.v17_person_sacraments;
 create trigger v17_person_sacraments_audit after insert or update on public.v17_person_sacraments for each row execute function public.v17_audit_operational_record();
 create trigger v17_families_audit after insert or update on public.v17_families for each row execute function public.v17_audit_operational_record();
 create trigger v17_family_members_audit after insert or update on public.v17_family_members for each row execute function public.v17_audit_operational_record();
