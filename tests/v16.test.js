@@ -2,6 +2,7 @@
    Lancer : NODE_PATH=$(npm root -g) node tests/v16.test.js */
 const { chromium } = require('playwright');
 const SB = 'https://kpdyowuhxekajsbnormp.supabase.co', BASE = 'http://localhost:8813/index.html';
+// L'entrée principale doit conserver l'interface V16 ; la navigation expose l'espace V17.
 const navTo = async (p, label) => { await p.evaluate((l) => { const b = [...document.querySelectorAll('nav.bottom button')].find(x => x.textContent.includes(l)); b && b.click(); }, label); await p.waitForTimeout(400); };
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log((ok ? 'OK   ' : 'ECHEC') + ' ' + n + (x ? ' [' + x + ']' : '')); };
 const T = [{ id: 't1', label: 'Service divin ordinaire', active: true, requires_description: false }, { id: 't2', label: 'Réunion', active: true, requires_description: false }];
