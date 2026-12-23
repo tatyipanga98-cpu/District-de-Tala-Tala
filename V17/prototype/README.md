@@ -33,3 +33,14 @@ Aucun paquet, compilation ou variable d’environnement n’est requis.
 ## Direction d'interface
 
 Palette sobre bleu nuit / or, surfaces claires, typographie Manrope et DM Sans, densité modérée, cartes lisibles et adaptation mobile. Les contenus pastoraux ne figurent pas dans le tableau de bord général.
+
+## Authentification et accès
+
+L'écran [connexion.html](./connexion.html) est une maquette visuelle : ses champs et son bouton sont désactivés. Il ne vérifie aucun identifiant et ne crée aucune session.
+
+Avant toute connexion réelle, lire les documents de conception à la racine de `V17/` :
+- [Authentification et accès sécurisé](../AUTHENTIFICATION-ET-ACCES-SECURISE.md)
+- [Recette Auth et autorisations](../RECETTE-AUTHENTIFICATION-ET-AUTORISATIONS.md)
+- [Exemples RLS non exécutables](../EXEMPLES-RLS-NON-EXECUTABLE.sql)
+
+Aucun branchement Supabase, aucune migration et aucun accès à des dossiers réels ne sont inclus dans ce prototype.
