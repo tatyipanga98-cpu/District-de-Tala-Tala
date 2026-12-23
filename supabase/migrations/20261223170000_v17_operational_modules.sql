@@ -408,6 +408,7 @@ grant select,insert,update on public.v17_families,public.v17_family_members,
   public.v17_activities,public.v17_offerings,public.v17_secretariat_records,
   public.v17_archive_documents to authenticated;
 grant select on public.v17_records_audit to authenticated;
+revoke all on public.v17_organization_assignments from public,anon,authenticated;
 grant select,insert,update on public.v17_organization_assignments to authenticated;
 grant all on public.v17_families,public.v17_family_members,public.v17_activities,
   public.v17_offerings,public.v17_secretariat_records,public.v17_archive_documents,
@@ -824,6 +825,8 @@ for each row execute function public.v17_stamp_actor();
 create trigger v17_commission_activities_audit after insert or update on public.v17_commission_activities
 for each row execute function public.v17_audit_operational_record();
 
+revoke all on public.v17_commission_members,public.v17_commission_programs,
+  public.v17_commission_activities from public,anon,authenticated;
 grant select,insert,update on public.v17_commission_members,
   public.v17_commission_programs,public.v17_commission_activities to authenticated;
 grant all on public.v17_commission_members,
