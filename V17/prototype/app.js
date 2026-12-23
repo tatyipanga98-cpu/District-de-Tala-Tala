@@ -59,7 +59,7 @@
     stage.innerHTML = `
       <div class="module-banner module-${view}">
         <div class="module-banner-copy"><span class="module-kicker">${data.kicker}</span><h2>${data.title}</h2><p>${data.description}</p><span class="module-mark">DISTRICT DE TALA-TALA <b>·</b> V17</span></div>
-        <div class="module-art" aria-hidden="true"><span class="art-ring ring-a"></span><span class="art-ring ring-b"></span><span class="art-monogram">${view==="offrandes"?"◇":view==="familles"?"⌂":view==="fideles"?"♙":view==="activites"?"▤":view==="commissions"?"✳":"◈"}</span></div>
+        <div class="module-art" aria-hidden="true"><img src="./assets/${view}.svg" alt=""></div>
       </div>
       <div class="module-section-head"><div><span class="eyebrow">REPÈRES DU MODULE</span><h3>Un fonctionnement pensé pour le terrain</h3></div><span class="module-demo-tag">APERÇU DE CONCEPTION</span></div>
       <div class="module-cards">${data.cards.map(card=>`<article class="module-card"><div class="module-card-top"><span class="module-number">${card.number}</span><span class="module-tone ${card.tone}"></span></div><span class="module-card-tag">${card.tag}</span><h3>${card.title}</h3><p>${card.copy}</p><span class="module-card-rule"></span></article>`).join("")}</div>
