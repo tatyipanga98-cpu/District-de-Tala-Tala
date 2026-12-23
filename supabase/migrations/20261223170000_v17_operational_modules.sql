@@ -534,6 +534,48 @@ for insert to authenticated with check (public.v17_is_admin() and created_by=(se
 create policy v17_org_assignments_update_admin on public.v17_organization_assignments
 for update to authenticated using (public.v17_is_admin()) with check (public.v17_is_admin());
 
+create or replace function public.v17_can_manage_community(p_community uuid)
+returns boolean
+language sql stable
+set search_path=''
+as $community_access$
+  select
+    (
+      exists(
+        select 1 from public.v17_community_assignments a
+        where a.user_id=(select auth.uid()) and a.community_id=p_community
+          and a.assignment_code='community_registrar' and a.active
+          and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
+      )
+      and exists(
+        select 1 from public.v17_user_roles r
+        where r.user_id=(select auth.uid()) and r.role_code='community_registrar'
+          and r.active and r.valid_from<=now() and (r.valid_until is null or r.valid_until>now())
+      )
+    )
+    or exists(
+      select 1 from public.v17_organization_assignments o
+      where o.user_id=(select auth.uid()) and o.function_code='RC'
+        and o.community_id=p_community and o.active
+        and o.valid_from<=now() and (o.valid_until is null or o.valid_until>now())
+    );
+$community_access$;
+revoke all on function public.v17_can_manage_community(uuid) from public,anon;
+grant execute on function public.v17_can_manage_community(uuid) to authenticated;
+
+drop policy if exists v17_people_read_assigned_community on public.v17_people;
+create policy v17_people_read_assigned_community on public.v17_people
+for select to authenticated using (public.v17_can_manage_community(community_id));
+drop policy if exists v17_people_insert_assigned_community on public.v17_people;
+create policy v17_people_insert_assigned_community on public.v17_people
+for insert to authenticated with check (
+  created_by=(select auth.uid()) and public.v17_can_manage_community(community_id)
+);
+drop policy if exists v17_people_update_assigned_community on public.v17_people;
+create policy v17_people_update_assigned_community on public.v17_people
+for update to authenticated using (public.v17_can_manage_community(community_id))
+with check (updated_by=(select auth.uid()) and public.v17_can_manage_community(community_id));
+
 create or replace function public.v17_is_district_authority()
 returns boolean
 language sql stable
