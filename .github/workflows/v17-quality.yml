@@ -40,6 +40,8 @@ jobs:
           node --check config.js
           node --check sw.js
           node --check V17/prototype/operation.js
+          node --check V17/prototype/admin.js
+          node --check V17/prototype/commission.js
 
       - name: Install test dependencies
         run: |
