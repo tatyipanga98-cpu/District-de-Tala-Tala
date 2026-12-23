@@ -85,3 +85,5 @@ th,td{padding:.65rem .7rem;border-bottom:1px solid #e8e4d9}
  .secure-pill{display:none}
  .nav-item{flex-basis:68px;font-size:.63rem}
 }
+
+.nav-v16-link{text-decoration:none;color:var(--navy)}
