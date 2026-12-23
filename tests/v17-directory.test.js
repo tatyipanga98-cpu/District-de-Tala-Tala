@@ -56,8 +56,8 @@ function check(label, ok, detail='') {
   await page.waitForTimeout(100);
   check('Création de fiche avec identité du créateur',calls.some(c=>c.method==='POST' && c.body?.community_id===COMMUNITY && c.body?.created_by===USER));
   await page.locator('.op-person button', {hasText:'Ouvrir'}).click();
-  await page.locator('#archivePerson').click();
   page.once('dialog',d=>d.accept());
+  await page.locator('#archivePerson').click();
   await page.waitForTimeout(50);
   check('Archivage par mise à jour du statut',calls.some(c=>c.method==='PATCH' && c.body?.record_status==='archived'));
   check('Aucune erreur JavaScript',errors.length===0,errors.join(' | '));
