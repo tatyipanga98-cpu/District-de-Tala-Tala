@@ -30,6 +30,7 @@ function check(label,ok,detail=''){console.log((ok?'OK   ':'ECHEC')+' '+label+(d
  await page.locator('#loginForm button[type=submit]').click();
  await page.waitForSelector('#app:not([hidden])');
  check('Session ouverte après vérification des rôles',await page.locator('#userEmail').innerText()==='registre@test.cd');
+ check('Retour vers les rapports V16 accessible',await page.locator('.nav-v16-link').getAttribute('href')==='/v16.html');
  const scopeText=await page.locator('#userScope').textContent();
   check('Périmètre communautaire affiché',String(scopeText||'').includes('Saisie communautaire'));
  check('Aucune statistique fictive : chiffres réels à zéro',await page.locator('.stat strong').allTextContents().then(x=>x.includes('0')));
