@@ -49,7 +49,7 @@ jobs:
 
       - name: Install Playwright and Chromium
         run: |
-          npm install --global playwright
+          npm install --global playwright pdfjs-dist@4.10.38
           npx --yes playwright install --with-deps chromium
           echo "$(npm root -g)" >> "$GITHUB_PATH"
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
