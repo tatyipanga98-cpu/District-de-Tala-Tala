@@ -45,6 +45,27 @@ Deno.serve(async (req) => {
   const targetId = body.user_id ?? "";
   const role = body.role_code ?? "";
   const communityId = body.community_id ?? null;
+
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (action === "list") {
+    const [usersResult, rolesResult, assignmentsResult, communitiesResult, auditResult] = await Promise.all([
+      admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
+      admin.from("v17_user_roles").select("id,user_id,role_code,active,valid_from,valid_until,created_at,created_by").order("created_at", { ascending: false }),
+      admin.from("v17_community_assignments").select("id,user_id,community_id,assignment_code,active,valid_from,valid_until,created_at,created_by").order("created_at", { ascending: false }),
+      admin.from("communities").select("id,name").order("name"),
+      admin.from("v17_audit_log").select("id,actor_id,action,target_user_id,role_code,community_id,created_at").order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (usersResult.error || rolesResult.error || assignmentsResult.error || communitiesResult.error || auditResult.error) {
+      return reply({ error: "Lecture du registre administratif impossible." }, 500, headers);
+    }
+    return reply({
+      users: usersResult.data.users.map(user => ({ id: user.id, email: user.email ?? "", created_at: user.created_at, last_sign_in_at: user.last_sign_in_at })),
+      roles: rolesResult.data,
+      assignments: assignmentsResult.data,
+      communities: communitiesResult.data,
+      audit: auditResult.data,
+    }, 200, headers);
+  }
   if (!["grant", "revoke"].includes(action ?? "") || !UUID.test(targetId) || !ROLES.has(role)) {
     return reply({ error: "Action, compte ou rôle invalide." }, 400, headers);
   }
@@ -53,7 +74,6 @@ Deno.serve(async (req) => {
     return reply({ error: "Une communauté est obligatoire uniquement pour un responsable de communauté." }, 400, headers);
   }
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error: changeError } = await admin.rpc("v17_apply_role_change", {
     p_action: action,
     p_actor_id: authData.user.id,
