@@ -53,12 +53,12 @@ async function resolveAccess(){
  else if(own.length>1||rc.length>1||(own.length===1&&rc.length===1&&rc[0].community_id!==own[0].community_id))throw new Error("Le périmètre communautaire est multiple ou contradictoire. L’administration doit le clarifier.");
  else {state.communityId=null;state.communityName="Périmètre district";}
  renderNavigation();
- $("loginScreen").hidden=true;$("app").hidden=false;
  $("userEmail").textContent=state.user.email||"Compte connecté";
  $("userInitials").textContent=(state.user.email||"TT").slice(0,2).toUpperCase();
  $("userScope").textContent=[...state.roles.map(r=>roleNames[r]||r),...state.organizationFunctions.map(x=>({RD:"Responsable de district",SRD:"Suppléant du responsable de district",CO:"Chargé d’organisation",RC:"Responsable de communauté",commission_responsible:"Responsable de commission"}[x]||x))].join(" · ");
  $("today").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  await navigate("dashboard");
+ $("loginScreen").hidden=true;$("app").hidden=false;
 }
 function signOut(){state.token=null;state.refresh=null;state.user=null;state.sessionSource=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);localStorage.removeItem("tt_session");$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
 function canAdmin(){return state.roles.includes("technical_admin");}
