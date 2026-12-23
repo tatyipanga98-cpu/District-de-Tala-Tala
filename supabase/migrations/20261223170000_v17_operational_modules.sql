@@ -121,7 +121,7 @@ create table public.v17_archive_documents (
   category text not null check (length(trim(category)) between 2 and 80),
   description text,
   file_name text not null check (length(trim(file_name)) between 1 and 255),
-  content_type text not null check (length(trim(content_type)) between 3 and 120),
+  content_type text not null check (content_type in ('application/pdf','image/png','image/jpeg','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')),
   byte_size bigint not null check (byte_size between 1 and 20971520),
   storage_path text not null unique,
   visibility text not null default 'community' check (visibility in ('community','district')),
@@ -419,7 +419,7 @@ grant usage,select on sequence public.v17_records_audit_id_seq to service_role;
 do $$
 begin
   if to_regclass('storage.buckets') is not null and to_regclass('storage.objects') is not null then
-    execute 'insert into storage.buckets(id,name,public) values (''v17-archives'',''v17-archives'',false) on conflict (id) do update set public=false';
+    execute 'insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values (''v17-archives'',''v17-archives'',false,20971520,array[''application/pdf'',''image/png'',''image/jpeg'',''application/vnd.openxmlformats-officedocument.wordprocessingml.document'',''application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'']) on conflict (id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types';
     execute 'drop policy if exists v17_archive_objects_read on storage.objects';
     execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and public.v17_is_district_reader()) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
     execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
@@ -641,6 +641,18 @@ create policy v17_secretariat_update_authorities on public.v17_secretariat_recor
 for update to authenticated using (public.v17_is_admin() or public.v17_is_district_authority())
 with check (public.v17_is_admin() or public.v17_is_district_authority());
 
+drop policy if exists v17_archive_insert_scope on public.v17_archive_documents;
+create policy v17_archive_insert_scope on public.v17_archive_documents for insert to authenticated
+with check (
+  created_by=(select auth.uid()) and
+  ((visibility='district' and community_id is null and (public.v17_is_admin() or public.v17_is_district_authority()))
+   or (visibility='community' and community_id is not null and (public.v17_is_admin() or public.v17_can_manage_community(community_id))))
+);
+drop policy if exists v17_archive_update_admin on public.v17_archive_documents;
+create policy v17_archive_update_authorities on public.v17_archive_documents for update to authenticated
+using (public.v17_is_admin() or (visibility='district' and public.v17_is_district_authority()))
+with check (public.v17_is_admin() or (visibility='district' and public.v17_is_district_authority()));
+
 drop policy if exists v17_archive_read_scope on public.v17_archive_documents;
 create policy v17_archive_read_scope on public.v17_archive_documents for select to authenticated
 using (public.v17_is_admin()
@@ -681,6 +693,8 @@ begin
   if to_regclass('storage.objects') is not null then
     execute 'drop policy if exists v17_archive_objects_read on storage.objects';
     execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and (public.v17_is_district_reader() or public.v17_is_district_authority())) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
+    execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
+    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and public.v17_is_district_authority()) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
   end if;
 end $$;
 
