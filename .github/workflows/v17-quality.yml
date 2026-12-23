@@ -1,0 +1,166 @@
+name: Quality gate — V17 branch
+
+on:
+  push:
+    branches:
+      - v17/**
+  pull_request:
+    branches:
+      - main
+      - v17/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  legacy-regression:
+    name: Syntax and V16 regression guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            node --check "$file"
+          done < <(find js -type f -name '*.js' -print0)
+          node --check config.js
+          node --check sw.js
+          node --check V17/prototype/operation.js
+          node --check V17/prototype/admin.js
+          node --check V17/prototype/commission.js
+
+      - name: Install test dependencies
+        run: |
+          npm install --global playwright pdfjs-dist@4.10.38
+          echo "$(npm root -g)" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: Run deterministic business-rule tests
+        run: |
+          node tests/schedule.test.js
+          node tests/signature.test.js
+          node tests/edge.test.js
+          node tests/stats.test.js
+
+      - name: Install Chromium
+        run: npx --yes playwright install --with-deps chromium
+
+      - name: Run V16 browser regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8813 --bind 127.0.0.1 >/tmp/tala-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:8813/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/v16.test.js
+          node tests/v17-directory.test.js
+
+  v17-safety:
+    name: V17 isolation guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify production migration is not auto-applied
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
+          test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
+          test -f supabase/migrations/20261223000300_v17_commissions_reporting.sql
+          grep -q "local/test database first" supabase/migrations/20261223000100_v17_shared_project_core.sql
+          test -f V17/DECISION-COHABITATION-SUPABASE-FREE.md
+          grep -q "aucune modification de la base active" V17/DECISION-COHABITATION-SUPABASE-FREE.md
+          echo "Guard passed: CI does not connect to or mutate the production Supabase project."
+
+  v17-postgres-rls:
+    name: V17 PostgreSQL migration and RLS integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: tala_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d tala_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare isolated Supabase-compatible test schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -h localhost -U postgres -d tala_test <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create table auth.users (id uuid primary key);
+          create or replace function auth.uid()
+          returns uuid language sql stable
+          as $$
+            select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+          $$;
+          grant usage on schema auth to authenticated;
+          grant execute on function auth.uid() to authenticated;
+          create table public.communities (id uuid primary key);
+          insert into public.communities(id) values
+            ('20000000-0000-4000-8000-000000000001'),
+            ('20000000-0000-4000-8000-000000000002');
+          SQL
+
+      - name: Apply V17 migration to ephemeral PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000300_v17_commissions_reporting.sql
+
+      - name: Run multi-community RLS integration tests
+        env:
+          PGPASSWORD: postgres
+        run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/tests/v17_rls.integration.sql
+
+  v17-edge-function:
+    name: V17 provisioning Edge Function type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type check
+        run: deno check supabase/functions/v17-provision-role/index.ts

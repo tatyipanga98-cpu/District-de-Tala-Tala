@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101b35">
+<title>Répertoire des fidèles — V17</title>
+<link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./operation.css">
+<script src="../../config.js"></script><script src="./operation.js" defer></script>
+</head>
+<body class="operation-body">
+<header class="op-header"><a href="./index.html" class="op-brand"><span>TT</span><b>DISTRICT DE TALA-TALA <small>ESPACE V17</small></b></a><div class="op-header-right"><span id="sessionLabel">Accès sécurisé</span><button id="signOut" class="op-quiet" hidden>Déconnexion</button></div></header>
+<main class="op-main">
+<section id="loginPanel" class="op-login">
+<div class="op-eyebrow">ESPACE NOMINATIF · V17</div><h1>Accéder au répertoire</h1>
+<p>Connectez-vous avec votre compte personnel autorisé. L’accès aux fiches dépend de votre mandat et de votre communauté.</p>
+<form id="loginForm" class="op-form">
+<label>Adresse e-mail<input id="email" type="email" autocomplete="username" required placeholder="nom@exemple.cd"></label>
+<label>Mot de passe<input id="password" type="password" autocomplete="current-password" required placeholder="Votre mot de passe"></label>
+<button class="op-primary" type="submit">Se connecter <span>→</span></button>
+</form><p id="loginMessage" class="op-message" role="status"></p>
+<div class="op-security">Les droits sont vérifiés par la base de données à chaque opération. Aucun accès n’est accordé par le seul affichage de cette interface.</div>
+</section>
+<section id="directoryPanel" hidden>
+<div class="op-heading"><div><div class="op-eyebrow">RÉFÉRENTIEL COMMUNAUTAIRE</div><h1>Répertoire des fidèles</h1><p id="communityCaption">Votre périmètre autorisé</p></div><div class="op-count"><b id="peopleCount">0</b><span>FICHES</span></div></div>
+<div class="op-toolbar"><label class="op-search">⌕ <input id="searchPeople" type="search" placeholder="Rechercher un nom…"></label><button id="addPerson" class="op-primary">+ Nouvelle fiche</button></div>
+<div id="directoryNotice" class="op-notice">Les fiches affichées sont limitées à votre communauté par les règles d’accès de la base.</div>
+<div id="peopleList" class="op-people"></div>
+<form id="personForm" class="op-editor" hidden>
+<div class="op-editor-head"><div><div class="op-eyebrow">FICHE ADMINISTRATIVE</div><h2 id="editorTitle">Nouvelle fiche</h2></div><button type="button" id="closeEditor" class="op-quiet">Fermer</button></div>
+<input id="personId" type="hidden">
+<div class="op-fields"><label>Nom<input id="lastName" maxlength="100" required></label><label>Postnom / prénom usuel<input id="firstName" maxlength="100" required></label><label>Nom d’usage <input id="preferredName" maxlength="100"></label><label>Date de naissance<input id="birthDate" type="date"></label></div>
+<label class="op-status">État du dossier<select id="recordStatus"><option value="draft">Brouillon</option><option value="active">Actif</option></select></label>
+<div class="op-editor-actions"><button type="button" id="archivePerson" class="op-danger" hidden>Archiver la fiche</button><button type="submit" class="op-primary">Enregistrer la fiche</button></div><p id="editorMessage" class="op-message" role="status"></p>
+</form>
+</section>
+</main>
+<footer class="op-footer"><span>District de Tala-Tala · V17</span><span>Répertoire administratif · Accès contrôlé</span></footer>
+</body></html>
