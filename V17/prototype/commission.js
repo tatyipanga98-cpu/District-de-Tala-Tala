@@ -11,8 +11,7 @@ async function call(path,opt={},session=true){
  const raw=await r.text();let d=null;try{d=raw?JSON.parse(raw):null;}catch{d=raw;}if(!r.ok)throw new Error(d?.message||d?.msg||d?.details||"Opération refusée ("+r.status+").");return d;
 }
 function active(x){const now=Date.now();return x.active&&new Date(x.valid_from)<=now&&(!x.valid_until||new Date(x.valid_until)>now);}
-async function login(email,password){
- const d=await call("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);
+async function activateSession(d){
  st.token=d.access_token;st.refresh=d.refresh_token;st.user=d.user;
  const [rows,org]=await Promise.all([
   call("/rest/v1/v17_user_roles?select=role_code,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(st.user.id)+"&active=eq.true"),
@@ -26,6 +25,8 @@ async function login(email,password){
  if(!st.canSubmit&&!st.isDistrict)throw new Error("Aucun mandat actif ne permet de consulter ou transmettre les rapports des commissions.");
  await load();$("loginPanel").hidden=true;$("reportPanel").hidden=false;$("signOut").hidden=false;$("sessionLabel").textContent=st.user.email||"Compte connecté";
 }
+async function login(email,password){const d=await call("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);await activateSession(d);}
+(async()=>{try{const saved=JSON.parse(sessionStorage.getItem("tt_v17_workspace")||"null");if(saved?.access_token&&saved?.user?.id)await activateSession(saved);}catch(e){say("loginMessage",e.message||"Session non disponible. Reconnectez-vous.",true);}})();
 async function load(){
  const [commissions,reports,members,programs,activities]=await Promise.all([
   call("/rest/v1/v17_commissions?select=id,code,name&active=eq.true&order=name"),
@@ -70,7 +71,7 @@ async function review(report,status){const label=status==="validated"?"valider":
 function open(r=null){st.editing=r?.id||null;$("reportForm").hidden=false;$("reportTitle").value=r?.title||"";$("reportCommission").value=r?.commission_id||st.commissions[0]?.id||"";$("periodStart").value=r?.reporting_period_start||"";$("periodEnd").value=r?.reporting_period_end||"";$("reportContent").value=r?.content||"";$("reportMessage").textContent="";$("reportForm").scrollIntoView({behavior:"smooth",block:"start"});}
 async function save(status){const payload={commission_id:$("reportCommission").value,title:$("reportTitle").value.trim(),reporting_period_start:$("periodStart").value,reporting_period_end:$("periodEnd").value,content:$("reportContent").value.trim(),status,created_by:st.user.id,updated_by:st.user.id};if(!payload.commission_id||!payload.title||!payload.reporting_period_start||!payload.reporting_period_end||!payload.content){say("reportMessage","Complétez tous les champs avant l’enregistrement.",true);return;}if(payload.reporting_period_end<payload.reporting_period_start){say("reportMessage","La date de fin doit être postérieure ou égale à la date de début.",true);return;}try{if(st.editing){await call("/rest/v1/v17_commission_reports?id=eq."+encodeURIComponent(st.editing),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({...payload,created_by:undefined})});}else{await call("/rest/v1/v17_commission_reports",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(payload)});}say("reportMessage",status==="submitted"?"Rapport soumis. Il est désormais adressé aux autorités du district.":"Brouillon enregistré.");st.editing=null;await load();}catch(e){say("reportMessage",e.message,true);}}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();say("loginMessage","Vérification des accès…");try{await login($("email").value.trim(),$("password").value);}catch(err){say("loginMessage",err.message,true);}});
-$("signOut").addEventListener("click",()=>{st.token=null;st.refresh=null;st.user=null;st.roles=[];st.organizationAssignments=[];st.commissions=[];st.reports=[];st.members=[];st.programs=[];st.activities=[];$("reportPanel").hidden=true;$("loginPanel").hidden=false;$("signOut").hidden=true;});
+$("signOut").addEventListener("click",()=>{st.token=null;st.refresh=null;st.user=null;st.roles=[];st.organizationAssignments=[];st.commissions=[];st.reports=[];st.members=[];st.programs=[];st.activities=[];sessionStorage.removeItem("tt_v17_workspace");$("reportPanel").hidden=true;$("loginPanel").hidden=false;$("signOut").hidden=true;});
 $("newReport").addEventListener("click",()=>open());$("saveDraft").addEventListener("click",()=>save("draft"));$("submitReport").addEventListener("click",()=>save("submitted"));
 $("newProgram").addEventListener("click",()=>{$("programForm").hidden=false;$("programForm").scrollIntoView({behavior:"smooth",block:"start"});});
 $("cancelProgram").addEventListener("click",()=>{$("programForm").hidden=true;});
