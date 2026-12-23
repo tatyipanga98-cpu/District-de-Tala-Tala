@@ -1,18 +1,53 @@
-# V17 — Prototype et écrans opérationnels partiels
+# V17 — Espace opérationnel du District de Tala-Tala
 
-Ce dossier est une livraison de transition isolée de V16. Il ne constitue pas encore une application complète prête pour la production.
+V17 est isolée de V16. L’entrée de l’espace de travail est `workspace.html` (l’`index.html` de ce dossier y redirige). La page est protégée par Supabase Auth et les opérations sont limitées par les politiques RLS de la base.
 
-## Écrans présents
+## Modules de l’espace
 
-| Fichier | État constaté dans le code | Limite |
-|---|---|---|
-| `index.html` / `app.js` | Prototype visuel navigable : accueil, communautés, fidèles, familles, activités, offrandes, commissions | Les chiffres et cartes sont des données de démonstration. Aucun module métier n'est relié à Supabase depuis cet écran. |
-| `admin.html` / `admin.js` | Console d'accès connectée à Auth et à l'Edge Function `v17-provision-role` | À tester avec des comptes réels et à rapprocher de la matrice des rôles. Les permissions techniques ne sont pas des nominations organisationnelles. |
-| `annuaire.html` / `operation.js` | Connexion, lecture, création, modification et archivage logique de fiches dans `v17_people`, filtrées par communauté | Dépend de la présence réelle des tables, colonnes et politiques RLS. Les tests d'isolation avec plusieurs comptes ne sont pas encore documentés comme réussis. |
-| `commission.html` / `commission.js` | Lecture des commissions et rapports, création de brouillons et soumission | Le périmètre des rapports dépend entièrement de RLS. Les destinataires, accusés de réception et cycle de validation ne sont pas encore démontrés dans l'interface. |
-| `connexion.html` | Écran de connexion de présentation | Ne crée pas de session et n'est pas un parcours d'authentification. |
+- **Vue d’ensemble** : indicateurs issus des données réelles, sans chiffres de démonstration.
+- **Répertoire des fidèles** : création, consultation, modification, archivage non destructif et historique.
+- **Familles** : dossiers familiaux et liens déclarés (parent, enfant, conjoint, tuteur, autre). Aucun lien n’est inféré automatiquement.
+- **Activités** : planification communautaire et activités du district.
+- **Offrandes** : saisie CDF/USD, soumission et validation.
+- **Secrétariat** : registre des correspondances reçues et expédiées, suivi des dossiers.
+- **Archives** : dépôt et téléchargement temporaire de documents dans un bucket privé V17.
+- **Commissions** : membres, responsables, programmes, activités et rapports périodiques.
 
-## Démarrer l'aperçu statique
+## Fonctions organisationnelles et permissions techniques
+
+Les fonctions organisationnelles sont enregistrées séparément des permissions techniques :
+- RD : Responsable de district
+- SRD : Suppléant du responsable de district
+- C.O : Chargé d'organisation
+- RC : Responsables de communautés
+- Responsable de commission
+
+Les autorités RD, SRD et C.O disposent d’un accès de district aux indicateurs, aux rapports soumis, au secrétariat et aux archives de district. Le RC est limité à sa communauté. Le responsable de commission et le rapporteur ne voient que leur commission. Un compte peut cumuler une fonction et une permission technique, sans que l’application invente de relation hiérarchique.
+
+Les permissions techniques restent distinctes :
+- `technical_admin` : administration V17
+- `district_reader` : lecture agrégée du district
+- `community_registrar` : accès de saisie à la communauté affectée
+- `commission_reporter` : saisie des rapports de la commission affectée
+
+## Base de données et sécurité
+
+Les migrations V17 sont additives. Elles ne suppriment aucune table et ne modifient pas les objets EG2026. Les tables opérationnelles V17 utilisent RLS en mode forcé, des permissions explicites et un journal d'audit. Les rapports de commission sont adressés par défaut au RD, au SRD et au C.O ; leur contenu est verrouillé après soumission, puis une autorité peut le valider ou le retourner sans modifier le contenu.
+
+Les archives utilisent le bucket privé `v17-archives`, limité à 20 Mo et à PDF, PNG, JPEG, DOCX et XLSX. Les liens de téléchargement sont temporaires. Aucun secret `service_role` n'est envoyé au navigateur.
+
+La page d'accueil statique de démonstration a été remplacée par l'entrée authentifiée : aucun chiffre fictif n'est affiché comme donnée réelle.
+
+## Préparation et recette
+
+1. Appliquer les migrations V17 dans l'ordre chronologique indiqué dans `supabase/migrations`.
+2. Vérifier les comptes Auth, puis attribuer les fonctions organisationnelles et permissions techniques réelles.
+3. Tester les parcours avec un compte administrateur, un RD/SRD/C.O, un RC, un responsable de commission et un rapporteur.
+4. Vérifier l'isolation entre communautés, la lecture sans données individuelles pour les autorités de district, les soumissions/retours de rapports, et les permissions de stockage.
+5. Contrôler la navigation mobile, les erreurs réseau, les liens de téléchargement et les journaux d'audit.
+6. Faire valider la recette métier avant toute bascule du domaine principal.
+
+## Lancer localement
 
 Depuis ce dossier :
 
@@ -20,37 +55,6 @@ Depuis ce dossier :
 python -m http.server 8000
 ```
 
-Ouvrir ensuite `http://localhost:8000`.
+Ouvrir ensuite `http://localhost:8000/workspace.html`. Les écrans connectés nécessitent une configuration Supabase publique valide dans le fichier de configuration à la racine.
 
-La page d'accueil statique peut être consultée sans configuration. Les pages connectées nécessitent une configuration publique Supabase valide dans le fichier de configuration à la racine et un schéma V17 compatible.
-
-## Sécurité et données
-
-- Ne jamais placer une clé `service_role`, un secret ou un jeton d'administration dans le navigateur.
-- La clé Supabase publique/anon n'est pas un mécanisme d'autorisation : RLS et les contrôles côté serveur doivent faire respecter chaque droit.
-- Les fonctions sensibles doivent vérifier la session et le rôle en base, et journaliser les opérations.
-- Ne jamais assimiler un rôle technique à une nomination : RD, SRD, C.O, RC et responsables de commissions sont des fonctions organisationnelles distinctes.
-- Les rapports des commissions doivent être adressés directement aux autorités du district selon la règle métier confirmée.
-- Ne pas utiliser de données fictives dans un environnement présenté comme réel.
-- Ne pas ajouter de stockage de données pastorales ou familiales sensibles avant validation de la finalité, du modèle et des droits.
-- Ne jamais supprimer ou réinitialiser des tables existantes. Le projet Supabase est partagé avec EG2026 : toute migration doit être additive, ciblée V17 et précédée d'une vérification de compatibilité.
-
-## État fonctionnel à ne pas surévaluer
-
-Les pages connectées sont des intégrations partielles. Leur présence dans le dépôt ne prouve ni que les tables sont déployées dans le projet Supabase courant, ni que les politiques RLS ont été testées, ni que le parcours complet fonctionne en production.
-
-Les modules Familles, Activités, Offrandes, Secrétariat et Archives ne doivent pas être annoncés comme opérationnels sur la seule base des écrans de présentation de `index.html`.
-
-Avant toute mise en production, exécuter et consigner :
-1. vérification du schéma réel et de l'historique des migrations ;
-2. tests Auth avec chaque rôle ;
-3. tests RLS positifs et négatifs entre communautés et entre applications ;
-4. tests d'écriture, d'archivage et de journalisation ;
-5. tests de soumission et de lecture des rapports de commission ;
-6. vérifications mobile, accessibilité, liens et erreurs réseau ;
-7. validation de la sauvegarde et du retour arrière ;
-8. recette métier et accord explicite avant bascule.
-
-## Direction d'interface
-
-Palette bleu nuit / or, surfaces claires, typographies Manrope et DM Sans, densité modérée et adaptation mobile. V16 reste l'entrée de production tant que la recette V17 n'est pas validée.
+V16 reste l'entrée de production tant que la recette V17 et l'autorisation de bascule ne sont pas confirmées.
