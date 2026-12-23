@@ -7,6 +7,27 @@ insert into auth.users (id) values
   ('10000000-0000-4000-8000-000000000002'),
   ('10000000-0000-4000-8000-000000000003');
 
+-- The role-provisioning RPC must write both audit schema variants.
+select public.v17_apply_role_change(
+  'grant',
+  '10000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000003',
+  'district_reader',
+  null
+);
+do $
+begin
+  if not exists (
+    select 1 from public.v17_audit_log
+    where actor_id='10000000-0000-4000-8000-000000000001'
+      and target_id='10000000-0000-4000-8000-000000000003'
+      and target_user_id='10000000-0000-4000-8000-000000000003'
+      and details->>'role_code'='district_reader'
+  ) then
+    raise exception 'AUDIT-01 failed: role change did not populate compatible audit fields';
+  end if;
+end $;
+
 insert into public.v17_user_roles (user_id, role_code, created_by) values
   ('10000000-0000-4000-8000-000000000001','community_registrar','10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002','community_registrar','10000000-0000-4000-8000-000000000002');
