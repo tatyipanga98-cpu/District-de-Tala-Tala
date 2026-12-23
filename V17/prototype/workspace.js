@@ -46,9 +46,11 @@ async function resolveAccess(){
  state.communities=communities||[];
  if(!state.roles.length&&!state.organizationFunctions.length)throw new Error("Aucun mandat V17 actif n’est associé à ce compte.");
  const own=state.assignments.filter(x=>x.assignment_code==="community_registrar");
+ const rc=state.organizationAssignments.filter(x=>x.function_code==="RC");
  if(canAdmin()){state.communityId=null;state.communityName="Périmètre district";}
- else if(own.length===1){state.communityId=own[0].community_id;state.communityName=state.communities.find(c=>c.id===state.communityId)?.name||"Communauté affectée";}
- else if(own.length>1&&!state.roles.includes("technical_admin"))throw new Error("Plusieurs communautés sont affectées à ce compte. L’administration doit clarifier le périmètre.");
+ else if(own.length===1&&rc.length<=1&&(!rc.length||rc[0].community_id===own[0].community_id)){state.communityId=own[0].community_id;state.communityName=state.communities.find(c=>c.id===state.communityId)?.name||"Communauté affectée";}
+ else if(!own.length&&rc.length===1){state.communityId=rc[0].community_id;state.communityName=state.communities.find(c=>c.id===state.communityId)?.name||"Communauté affectée";}
+ else if(own.length>1||rc.length>1||(own.length===1&&rc.length===1&&rc[0].community_id!==own[0].community_id))throw new Error("Le périmètre communautaire est multiple ou contradictoire. L’administration doit le clarifier.");
  else {state.communityId=null;state.communityName="Périmètre district";}
  renderNavigation();
  $("loginScreen").hidden=true;$("app").hidden=false;
@@ -62,7 +64,7 @@ function signOut(){state.token=null;state.refresh=null;state.user=null;state.rol
 function canAdmin(){return state.roles.includes("technical_admin");}
 function canAuthority(){return state.organizationFunctions.some(x=>["RD","SRD","CO"].includes(x));}
 function canDistrict(){return canAdmin()||state.roles.includes("district_reader")||canAuthority();}
-function canCommunity(){return state.roles.includes("community_registrar");}
+function canCommunity(){return state.roles.includes("community_registrar")||state.organizationFunctions.includes("RC");}
 function canCommission(){return canAdmin()||state.roles.includes("commission_reporter")||state.organizationFunctions.includes("commission_responsible");}
 function navItems(){
  const out=[["dashboard","⌂"]];
