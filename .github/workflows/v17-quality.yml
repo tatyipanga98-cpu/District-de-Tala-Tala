@@ -157,10 +157,10 @@ jobs:
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
-          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223154000_v17_access_foundation_reconcile.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223160000_v17_audit_log_compatibility_bridge.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223161000_v17_access_foundation_reconcile.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223170000_v17_operational_modules.sql
 
       - name: Run multi-community RLS integration tests
