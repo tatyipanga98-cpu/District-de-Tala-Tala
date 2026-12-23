@@ -4,7 +4,7 @@ const cfg=window.TT_CONFIG||{},base=String(cfg.SUPABASE_URL||"").replace(/\/$/,"
 const $=id=>document.getElementById(id),state={token:null,refresh:null,user:null,roles:[],assignments:[],commissionAssignments:[],organizationAssignments:[],organizationFunctions:[],communities:[],communityId:null,communityName:"",current:"dashboard",people:[],families:[],activities:[],offerings:[],secretariat:[],archives:[],stats:[]};
 const sessionKey="tt_v17_workspace";
 const roleNames={technical_admin:"Administrateur technique",district_reader:"Lecture agrégée du district",community_registrar:"Saisie communautaire",commission_reporter:"Rapporteur de commission"};
-const moduleNames={dashboard:"Vue d’ensemble",directory:"Répertoire des fidèles",families:"Familles",activities:"Activités",offerings:"Offrandes",secretariat:"Secrétariat",archives:"Archives",commissions:"Commissions"};
+const moduleNames={dashboard:"Vue d’ensemble",directory:"Répertoire des fidèles",families:"Familles",activities:"Activités",offerings:"Offrandes",secretariat:"Secrétariat",archives:"Archives",commissions:"Commissions",admin:"Administration"};
 let toastTimer;
 function toast(text){$("toast").textContent=text;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3000);}
 function message(id,text,bad=false){const n=$(id);if(n){n.textContent=text;n.classList.toggle("error",bad);}}
