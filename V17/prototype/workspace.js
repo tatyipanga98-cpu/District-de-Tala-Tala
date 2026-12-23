@@ -76,7 +76,7 @@ function navItems(){
 }
 function renderNavigation(){
  const nav=$("navigation");nav.replaceChildren();const list=document.createElement("div");list.className="nav-list";
- navItems().forEach(([id,icon])=>{const b=document.createElement("button");b.className="nav-item";b.dataset.tab=id;b.innerHTML='<span class="nav-icon">'+icon+'</span>';b.append(document.createTextNode(moduleNames[id]));b.addEventListener("click",()=>navigate(id));list.append(b);});nav.append(list);
+ navItems().forEach(([id,icon])=>{const b=document.createElement("button");b.className="nav-item";b.dataset.tab=id;b.innerHTML='<span class="nav-icon">'+icon+'</span>';b.append(document.createTextNode(moduleNames[id]));b.addEventListener("click",()=>navigate(id));list.append(b);});const legacy=document.createElement("a");legacy.className="nav-item nav-v16-link";legacy.href="/v16.html";legacy.innerHTML='<span class="nav-icon">▤</span><span>Rapports V16</span>';list.append(legacy);nav.append(list);
 }
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function panel(title,subtitle){const p=node("section","panel");const h=node("div","panel-head");const d=node("div");d.append(node("h2","",title));if(subtitle)d.append(node("p","sub",subtitle));h.append(d);p.append(h);return p;}
@@ -299,5 +299,6 @@ async function downloadArchive(doc){
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginMessage","Vérification de l’identité et des droits…");try{await signIn($("loginEmail").value.trim(),$("loginPassword").value);}catch(err){message("loginMessage",err.message,true);}});
 $("signOut").addEventListener("click",signOut);
 $("menuToggle").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-(async()=>{const saved=sessionStorage.getItem(sessionKey);if(!saved)return;try{const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;await resolveAccess();}catch(e){signOut();message("loginMessage",e.message||"Session expirée. Veuillez vous reconnecter.",true);}})();
+(async()=>{let saved=sessionStorage.getItem(sessionKey);if(!saved){try{const legacy=JSON.parse(localStorage.getItem("tt_session")||"null");if(legacy&&legacy.access_token&&legacy.refresh_token&&legacy.user&&legacy.user.id){state.token=legacy.access_token;state.refresh=legacy.refresh_token;state.user=legacy.user;saveSession();saved=sessionStorage.getItem(sessionKey);}}catch(e){}}if(!saved)return;try{const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;await resolveAccess();}catch(e){signOut();message("loginMessage",e.message||"Session expirée. Veuillez vous reconnecter.",true);}})();
+window.addEventListener("storage",e=>{if(e.key==="tt_session"&&!e.newValue)signOut();});
 })();
