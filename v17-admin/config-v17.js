@@ -1,6 +1,6 @@
-// Configuration publique V17 (clé « publishable » uniquement, jamais la clé service_role).
-// À renseigner avec les valeurs du projet Supabase partagé avant utilisation.
+// Configuration publique V17 : URL du projet et clé « publishable » uniquement.
+// La clé service_role n'apparaît jamais ici ; la sécurité repose sur les règles RLS de la base.
 window.V17_CONFIG = {
   SUPABASE_URL: "https://kpdyowuhxekajsbnormp.supabase.co",
-  SUPABASE_KEY: "A_RENSEIGNER_CLE_PUBLISHABLE"
+  SUPABASE_KEY: "sb_publishable_XqmJRVY9qcLuHzDr2kGSww__Jp57pJ3"
 };
