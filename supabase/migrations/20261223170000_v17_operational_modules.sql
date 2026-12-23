@@ -9,7 +9,7 @@ alter table public.v17_commission_reports
   drop constraint if exists v17_commission_reports_recipient_codes_check;
 alter table public.v17_commission_reports
   add constraint v17_commission_reports_recipient_codes_check
-  check (recipient_codes <@ array['RD','SRD','C.O']::text[] and cardinality(recipient_codes)=3);
+  check (recipient_codes <@ array['RD','SRD','C.O']::text[] and recipient_codes @> array['RD','SRD','C.O']::text[] and cardinality(recipient_codes)=3);
 
 create or replace function public.v17_is_district_reader()
 returns boolean
@@ -368,9 +368,34 @@ grant usage,select on sequence public.v17_records_audit_id_seq to service_role;
 do $$
 begin
   if to_regclass('storage.buckets') is not null and to_regclass('storage.objects') is not null then
-    execute 'insert into storage.buckets(id,name,public) values (''v17-archives'',''v17-archives'',false) on conflict (id) do nothing';
+    execute 'insert into storage.buckets(id,name,public) values (''v17-archives'',''v17-archives'',false) on conflict (id) do update set public=false';
     execute 'drop policy if exists v17_archive_objects_read on storage.objects';
-    execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or (storage.foldername(name))[1]=''district'' and public.v17_is_district_reader() or ((storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' and public.v17_can_manage_community(((storage.foldername(name))[1])::uuid)))';
+    execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and public.v17_is_district_reader()) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
+    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
+    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
+  end if;
+end $$;
+
+commit;
+' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
+    execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
+    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' and public.v17_can_manage_community(((storage.foldername(name))[1])::uuid)))';
+    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
+    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
+  end if;
+end $$;
+
+commit;
+' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
+    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
+    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
+  end if;
+end $$;
+
+commit;
+' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
     execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
     execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' and public.v17_can_manage_community(((storage.foldername(name))[1])::uuid)))';
     execute 'drop policy if exists v17_archive_objects_update on storage.objects';
