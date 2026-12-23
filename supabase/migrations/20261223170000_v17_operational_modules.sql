@@ -390,6 +390,44 @@ for select to authenticated using (public.v17_is_district_reader());
 drop policy if exists v17_commission_assignments_read_admin on public.v17_commission_assignments;
 create policy v17_commission_assignments_read_admin on public.v17_commission_assignments
 for select to authenticated using (public.v17_is_admin());
+
+drop policy if exists v17_commissions_read_responsible on public.v17_commissions;
+create policy v17_commissions_read_responsible on public.v17_commissions
+for select to authenticated using (exists(
+  select 1 from public.v17_organization_assignments a
+  where a.commission_id=id and a.user_id=(select auth.uid())
+    and a.function_code='commission_responsible' and a.active
+    and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
+));
+drop policy if exists v17_commission_reports_read_responsible on public.v17_commission_reports;
+create policy v17_commission_reports_read_responsible on public.v17_commission_reports
+for select to authenticated using (exists(
+  select 1 from public.v17_organization_assignments a
+  where a.commission_id=v17_commission_reports.commission_id and a.user_id=(select auth.uid())
+    and a.function_code='commission_responsible' and a.active
+    and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
+));
+drop policy if exists v17_commission_reports_insert_responsible on public.v17_commission_reports;
+create policy v17_commission_reports_insert_responsible on public.v17_commission_reports
+for insert to authenticated with check (
+  created_by=(select auth.uid()) and status in ('draft','submitted') and exists(
+    select 1 from public.v17_organization_assignments a
+    where a.commission_id=v17_commission_reports.commission_id and a.user_id=(select auth.uid())
+      and a.function_code='commission_responsible' and a.active
+      and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
+  )
+);
+drop policy if exists v17_commission_reports_update_responsible_draft on public.v17_commission_reports;
+create policy v17_commission_reports_update_responsible_draft on public.v17_commission_reports
+for update to authenticated using (
+  created_by=(select auth.uid()) and status in ('draft','returned') and exists(
+    select 1 from public.v17_organization_assignments a
+    where a.commission_id=v17_commission_reports.commission_id and a.user_id=(select auth.uid())
+      and a.function_code='commission_responsible' and a.active
+      and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
+  )
+) with check (created_by=(select auth.uid()) and updated_by=(select auth.uid())
+  and status in ('draft','submitted'));
 drop policy if exists v17_commission_reports_insert_admin on public.v17_commission_reports;
 create policy v17_commission_reports_insert_admin on public.v17_commission_reports
 for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
