@@ -69,6 +69,7 @@ jobs:
             sleep 1
           done
           node tests/v16.test.js
+          node tests/v17-directory.test.js
 
   v17-safety:
     name: V17 isolation guard
