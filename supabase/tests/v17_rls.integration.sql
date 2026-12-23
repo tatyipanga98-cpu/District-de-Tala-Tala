@@ -57,13 +57,11 @@ begin
     raise exception 'RLS-11 failed: report insert outside commission accepted';
   exception when insufficient_privilege then null;
   end;
-  begin
-    update public.v17_commission_reports set content='Modification après soumission.'
-      where title='Rapport de novembre';
+  update public.v17_commission_reports set content='Modification après soumission.'
+    where title='Rapport de novembre';
+  if found then
     raise exception 'RLS-12 failed: submitted report was editable';
-  exception when raise_exception then
-    if sqlerrm like 'RLS-12 failed:%' then raise; end if;
-  end;
+  end if;
   begin
     insert into public.v17_people (community_id, first_name, last_name, created_by)
     values ('20000000-0000-4000-8000-000000000002','Intrus','Test','10000000-0000-4000-8000-000000000001');
