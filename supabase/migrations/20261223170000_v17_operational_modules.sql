@@ -359,9 +359,10 @@ grant select,insert,update on public.v17_families,public.v17_family_members,
   public.v17_activities,public.v17_offerings,public.v17_secretariat_records,
   public.v17_archive_documents to authenticated;
 grant select on public.v17_records_audit to authenticated;
+grant select,insert,update on public.v17_organization_assignments to authenticated;
 grant all on public.v17_families,public.v17_family_members,public.v17_activities,
   public.v17_offerings,public.v17_secretariat_records,public.v17_archive_documents,
-  public.v17_records_audit to service_role;
+  public.v17_records_audit,public.v17_organization_assignments to service_role;
 grant usage,select on sequence public.v17_records_audit_id_seq to service_role;
 
 -- A private bucket is created only for V17. No existing bucket is changed.
