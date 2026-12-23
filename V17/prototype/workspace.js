@@ -72,6 +72,7 @@ function navItems(){
  if(canAdmin()||canCommunity()||canDistrict())out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
  if(canAdmin()||canAuthority())out.push(["secretariat","✉"]);
  if(canCommission()||state.roles.includes("district_reader"))out.push(["commissions","✳"]);
+  if(canAdmin())out.push(["admin","⚙"]);
  return out;
 }
 function renderNavigation(){
@@ -97,6 +98,7 @@ async function navigate(id){
   else if(id==="secretariat")await renderSecretariat();
   else if(id==="archives")await renderArchives();
   else if(id==="commissions"){window.location.href="./commission.html";return;}
+   else if(id==="admin"){window.location.href="./admin.html";return;}
  }catch(e){$("pageAlert").hidden=false;$("pageAlert").textContent=e.message||"Impossible de charger ce module. Vérifiez les autorisations et le déploiement de son schéma."; }
 }
 async function renderDashboard(){
