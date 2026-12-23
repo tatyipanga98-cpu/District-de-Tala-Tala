@@ -230,6 +230,13 @@ begin
   if (select count(*) from public.v17_secretariat_records)<>1 then
     raise exception 'ORG-10 failed: RD cannot create secretariat record';
   end if;
+  insert into public.v17_archive_documents(community_id,title,category,file_name,content_type,byte_size,storage_path,visibility,created_by)
+  values(null,'Archive du district','Correspondance','rd-test.pdf','application/pdf',1400,
+    'district/30000000-0000-4000-8000-000000000099/rd-test.pdf','district',
+    '10000000-0000-4000-8000-000000000005');
+  if (select count(*) from public.v17_archive_documents where visibility='district')<>1 then
+    raise exception 'ORG-11 failed: RD cannot add a district archive document';
+  end if;
 end $rd_authority$;
 
 -- Authenticated user with no V17 mandate sees no people and cannot write.
@@ -240,8 +247,9 @@ begin
   select count(*) into n from public.v17_people;
   if n <> 0 then raise exception 'RLS-07 failed: unassigned user sees rows'; end if;
   if (select count(*) from public.v17_families) <> 0
-     or (select count(*) from public.v17_archive_documents) <> 0 then
-    raise exception 'RLS-23 failed: district reader sees community-only family or archive records';
+     or (select count(*) from public.v17_archive_documents where visibility='community') <> 0
+     or (select count(*) from public.v17_archive_documents where visibility='district') <> 1 then
+    raise exception 'RLS-23 failed: district reader archive scope';
   end if;
   if (select count(*) from public.v17_activities) <> 2
      or (select count(*) from public.v17_offerings) <> 2 then
