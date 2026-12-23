@@ -1,10 +1,10 @@
 (() => {
 "use strict";
 const cfg=window.TT_CONFIG||{},base=String(cfg.SUPABASE_URL||"").replace(/\/$/,""),key=cfg.SUPABASE_KEY||"";
-const $=id=>document.getElementById(id),state={token:null,refresh:null,user:null,roles:[],assignments:[],commissionAssignments:[],organizationAssignments:[],organizationFunctions:[],communities:[],communityId:null,communityName:"",current:"dashboard",people:[],families:[],activities:[],offerings:[],secretariat:[],archives:[],stats:[]};
+const $=id=>document.getElementById(id),state={token:null,refresh:null,user:null,roles:[],assignments:[],commissionAssignments:[],organizationAssignments:[],organizationFunctions:[],communities:[],communityId:null,communityName:"",current:"dashboard",sessionSource:null,people:[],families:[],activities:[],offerings:[],secretariat:[],archives:[],stats:[]};
 const sessionKey="tt_v17_workspace";
 const roleNames={technical_admin:"Administrateur technique",district_reader:"Lecture agrégée du district",community_registrar:"Saisie communautaire",commission_reporter:"Rapporteur de commission"};
-const moduleNames={dashboard:"Vue d’ensemble",directory:"Répertoire des fidèles",families:"Familles",activities:"Activités",offerings:"Offrandes",secretariat:"Secrétariat",archives:"Archives",commissions:"Commissions"};
+const moduleNames={dashboard:"Vue d’ensemble",directory:"Répertoire des fidèles",families:"Familles",activities:"Activités",offerings:"Offrandes",secretariat:"Secrétariat",archives:"Archives",commissions:"Commissions",admin:"Administration"};
 let toastTimer;
 function toast(text){$("toast").textContent=text;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),3000);}
 function message(id,text,bad=false){const n=$(id);if(n){n.textContent=text;n.classList.toggle("error",bad);}}
@@ -22,11 +22,11 @@ async function api(path,opt={},session=true){
  return data;
 }
 async function refreshSession(){const d=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:state.refresh})},false);state.token=d.access_token;state.refresh=d.refresh_token;state.user=d.user;saveSession();}
-function saveSession(){sessionStorage.setItem(sessionKey,JSON.stringify({access_token:state.token,refresh_token:state.refresh,user:state.user}));}
+function saveSession(){sessionStorage.setItem(sessionKey,JSON.stringify({access_token:state.token,refresh_token:state.refresh,user:state.user,session_source:state.sessionSource||"v17"}));}
 async function signIn(email,password){
  const d=await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);
  if(!d.access_token||!d.user?.id)throw new Error("Authentification incomplète.");
- state.token=d.access_token;state.refresh=d.refresh_token;state.user=d.user;saveSession();
+ state.token=d.access_token;state.refresh=d.refresh_token;state.user=d.user;state.sessionSource="v17";saveSession();
  await resolveAccess();
 }
 async function resolveAccess(){
@@ -53,14 +53,14 @@ async function resolveAccess(){
  else if(own.length>1||rc.length>1||(own.length===1&&rc.length===1&&rc[0].community_id!==own[0].community_id))throw new Error("Le périmètre communautaire est multiple ou contradictoire. L’administration doit le clarifier.");
  else {state.communityId=null;state.communityName="Périmètre district";}
  renderNavigation();
- $("loginScreen").hidden=true;$("app").hidden=false;
  $("userEmail").textContent=state.user.email||"Compte connecté";
  $("userInitials").textContent=(state.user.email||"TT").slice(0,2).toUpperCase();
  $("userScope").textContent=[...state.roles.map(r=>roleNames[r]||r),...state.organizationFunctions.map(x=>({RD:"Responsable de district",SRD:"Suppléant du responsable de district",CO:"Chargé d’organisation",RC:"Responsable de communauté",commission_responsible:"Responsable de commission"}[x]||x))].join(" · ");
  $("today").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  await navigate("dashboard");
+ $("loginScreen").hidden=true;$("app").hidden=false;
 }
-function signOut(){state.token=null;state.refresh=null;state.user=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
+function signOut(){state.token=null;state.refresh=null;state.user=null;state.sessionSource=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);localStorage.removeItem("tt_session");$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
 function canAdmin(){return state.roles.includes("technical_admin");}
 function canAuthority(){return state.organizationFunctions.some(x=>["RD","SRD","CO"].includes(x));}
 function canDistrict(){return canAdmin()||state.roles.includes("district_reader")||canAuthority();}
@@ -72,11 +72,12 @@ function navItems(){
  if(canAdmin()||canCommunity()||canDistrict())out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
  if(canAdmin()||canAuthority())out.push(["secretariat","✉"]);
  if(canCommission()||state.roles.includes("district_reader"))out.push(["commissions","✳"]);
+  if(canAdmin())out.push(["admin","⚙"]);
  return out;
 }
 function renderNavigation(){
  const nav=$("navigation");nav.replaceChildren();const list=document.createElement("div");list.className="nav-list";
- navItems().forEach(([id,icon])=>{const b=document.createElement("button");b.className="nav-item";b.dataset.tab=id;b.innerHTML='<span class="nav-icon">'+icon+'</span>';b.append(document.createTextNode(moduleNames[id]));b.addEventListener("click",()=>navigate(id));list.append(b);});nav.append(list);
+ navItems().forEach(([id,icon])=>{const b=document.createElement("button");b.className="nav-item";b.dataset.tab=id;b.innerHTML='<span class="nav-icon">'+icon+'</span>';b.append(document.createTextNode(moduleNames[id]));b.addEventListener("click",()=>navigate(id));list.append(b);});const legacy=document.createElement("a");legacy.className="nav-item nav-v16-link";legacy.href="/v16.html";legacy.innerHTML='<span class="nav-icon">▤</span><span>Rapports V16</span>';list.append(legacy);nav.append(list);
 }
 function node(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
 function panel(title,subtitle){const p=node("section","panel");const h=node("div","panel-head");const d=node("div");d.append(node("h2","",title));if(subtitle)d.append(node("p","sub",subtitle));h.append(d);p.append(h);return p;}
@@ -97,6 +98,7 @@ async function navigate(id){
   else if(id==="secretariat")await renderSecretariat();
   else if(id==="archives")await renderArchives();
   else if(id==="commissions"){window.location.href="./commission.html";return;}
+   else if(id==="admin"){window.location.href="./admin.html";return;}
  }catch(e){$("pageAlert").hidden=false;$("pageAlert").textContent=e.message||"Impossible de charger ce module. Vérifiez les autorisations et le déploiement de son schéma."; }
 }
 async function renderDashboard(){
@@ -299,5 +301,6 @@ async function downloadArchive(doc){
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginMessage","Vérification de l’identité et des droits…");try{await signIn($("loginEmail").value.trim(),$("loginPassword").value);}catch(err){message("loginMessage",err.message,true);}});
 $("signOut").addEventListener("click",signOut);
 $("menuToggle").addEventListener("click",()=>$("sidebar").classList.toggle("open"));
-(async()=>{const saved=sessionStorage.getItem(sessionKey);if(!saved)return;try{const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;await resolveAccess();}catch(e){signOut();message("loginMessage",e.message||"Session expirée. Veuillez vous reconnecter.",true);}})();
+(async()=>{let saved=sessionStorage.getItem(sessionKey);try{let cached=saved?JSON.parse(saved):null;if(cached?.session_source==="v16"){const legacy=JSON.parse(localStorage.getItem("tt_session")||"null");if(legacy?.access_token&&legacy?.refresh_token&&legacy?.user?.id){state.token=legacy.access_token;state.refresh=legacy.refresh_token;state.user=legacy.user;state.sessionSource="v16";saveSession();saved=sessionStorage.getItem(sessionKey);}else{sessionStorage.removeItem(sessionKey);saved=null;}}else if(!saved){const legacy=JSON.parse(localStorage.getItem("tt_session")||"null");if(legacy?.access_token&&legacy?.refresh_token&&legacy?.user?.id){state.token=legacy.access_token;state.refresh=legacy.refresh_token;state.user=legacy.user;state.sessionSource="v16";saveSession();saved=sessionStorage.getItem(sessionKey);}}}catch(e){sessionStorage.removeItem(sessionKey);saved=null;}if(!saved)return;try{const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;state.sessionSource=s.session_source||"v17";await resolveAccess();}catch(e){signOut();message("loginMessage",e.message||"Session expirée. Veuillez vous reconnecter.",true);}})();
+window.addEventListener("storage",e=>{if(e.key==="tt_session"&&!e.newValue)signOut();});
 })();
