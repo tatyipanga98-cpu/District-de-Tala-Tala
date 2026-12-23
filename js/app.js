@@ -93,8 +93,7 @@
     form: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     review: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
-    accounts: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M17 7.5a3 3 0 0 1 0 6M18.5 14.5c2 .7 3 2.5 3.2 5"/>',
-    workspace: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5M8 13h8M8 17h5"/>'
+    accounts: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M17 7.5a3 3 0 0 1 0 6M18.5 14.5c2 .7 3 2.5 3.2 5"/>'
   };
   function navIcon(name) {
     var sp = h("span", { class: "ni", "aria-hidden": "true" });
@@ -111,10 +110,9 @@
       items.push(["stats", "Statistiques"]);
     }
     if (!isObserver()) items.push(["account", "Compte"]);
-    items.push(["workspace", "Gestion"]);
     return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(function (it) {
       var active = state.screen === it[0] || (state.screen === "detail" && it[0] === "reports");
-      return h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { if (it[0] === "workspace") { window.location.href = "V17/prototype/workspace.html"; return; } go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
+      return h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
     }));
   }
   /* Date et heure en temps réel (horloge de l'appareil, fonctionne hors connexion). */

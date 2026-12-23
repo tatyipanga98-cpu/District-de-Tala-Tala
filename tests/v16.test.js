@@ -1,7 +1,7 @@
 /* Tests V16 : salutation, rappel des services divins, reçu territorial. Serveur statique sur le port 8813.
    Lancer : NODE_PATH=$(npm root -g) node tests/v16.test.js */
 const { chromium } = require('playwright');
-const SB = 'https://kpdyowuhxekajsbnormp.supabase.co', BASE = 'http://localhost:8813/index.html';
+const SB = 'https://kpdyowuhxekajsbnormp.supabase.co', BASE = 'http://localhost:8813/v16.html';
 const navTo = async (p, label) => { await p.evaluate((l) => { const b = [...document.querySelectorAll('nav.bottom button')].find(x => x.textContent.includes(l)); b && b.click(); }, label); await p.waitForTimeout(400); };
 let bad = 0; const check = (n, ok, x = '') => { if (!ok) bad++; console.log((ok ? 'OK   ' : 'ECHEC') + ' ' + n + (x ? ' [' + x + ']' : '')); };
 const T = [{ id: 't1', label: 'Service divin ordinaire', active: true, requires_description: false }, { id: 't2', label: 'Réunion', active: true, requires_description: false }];
@@ -111,7 +111,7 @@ const rep = (id, d, t, rc, st = 'submitted') => ({ id, report_code: 'TT-2026-000
     check('observateur : aucune action de rédaction sur l\'accueil', !txt.includes('Rédiger le rapport') && !txt.includes('À traiter'));
     check('observateur : constat sur les fiches en cours', txt.includes('en cours de traitement dans le district'));
     const navTxt = await o.p.locator('nav.bottom').innerText();
-    check('observateur : navigation Accueil / Activités / Stats / Compte', ['Accueil', 'Activités', 'Stats', 'Compte', 'Gestion'].every(l => navTxt.includes(l)) && !navTxt.includes('Nouvelle'));
+    check('observateur : navigation Accueil / Activités / Stats / Compte', ['Accueil', 'Activités', 'Stats', 'Compte'].every(l => navTxt.includes(l)) && !navTxt.includes('Nouvelle'));
     await navTo(o.p, 'Activités');
     check('observateur : pas de création d\'activité', (await o.p.locator('button', { hasText: 'Nouvelle activité' }).count()) === 0);
     await o.p.locator('.row-item').first().click(); await o.p.waitForTimeout(300);
