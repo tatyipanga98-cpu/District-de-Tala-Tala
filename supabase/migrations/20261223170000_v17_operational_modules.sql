@@ -225,16 +225,24 @@ alter table public.v17_records_audit force row level security;
 
 create policy v17_families_read_scope on public.v17_families for select to authenticated
 using (public.v17_is_admin() or public.v17_can_manage_community(community_id));
-create policy v17_families_write_scope on public.v17_families for all to authenticated
+create policy v17_families_insert_scope on public.v17_families for insert to authenticated
+with check (created_by=(select auth.uid()) and (public.v17_is_admin() or public.v17_can_manage_community(community_id)));
+create policy v17_families_update_scope on public.v17_families for update to authenticated
 using (public.v17_is_admin() or public.v17_can_manage_community(community_id))
-with check ((public.v17_is_admin() or public.v17_can_manage_community(community_id)) and created_by=(select auth.uid()));
+with check (public.v17_is_admin() or public.v17_can_manage_community(community_id));
 
 create policy v17_family_members_read_scope on public.v17_family_members for select to authenticated
 using (public.v17_is_admin() or exists(select 1 from public.v17_families f where f.id=family_id and public.v17_can_manage_community(f.community_id)));
-create policy v17_family_members_write_scope on public.v17_family_members for all to authenticated
-using (public.v17_is_admin() or exists(select 1 from public.v17_families f where f.id=family_id and public.v17_can_manage_community(f.community_id)))
+create policy v17_family_members_insert_scope on public.v17_family_members for insert to authenticated
 with check (
   created_by=(select auth.uid()) and
+  exists(select 1 from public.v17_families f join public.v17_people p on p.id=person_id
+    where f.id=family_id and f.community_id=p.community_id
+      and (public.v17_is_admin() or public.v17_can_manage_community(f.community_id)))
+);
+create policy v17_family_members_update_scope on public.v17_family_members for update to authenticated
+using (public.v17_is_admin() or exists(select 1 from public.v17_families f where f.id=family_id and public.v17_can_manage_community(f.community_id)))
+with check (
   exists(select 1 from public.v17_families f join public.v17_people p on p.id=person_id
     where f.id=family_id and f.community_id=p.community_id
       and (public.v17_is_admin() or public.v17_can_manage_community(f.community_id)))
@@ -245,26 +253,31 @@ using (
   public.v17_is_admin() or public.v17_is_district_reader()
   or (community_id is not null and public.v17_can_manage_community(community_id))
 );
-create policy v17_activities_write_scope on public.v17_activities for all to authenticated
+create policy v17_activities_insert_scope on public.v17_activities for insert to authenticated
+with check (created_by=(select auth.uid()) and (public.v17_is_admin() or (community_id is not null and public.v17_can_manage_community(community_id))));
+create policy v17_activities_update_scope on public.v17_activities for update to authenticated
 using (public.v17_is_admin() or (community_id is not null and public.v17_can_manage_community(community_id)))
-with check (
-  created_by=(select auth.uid()) and
-  (public.v17_is_admin() or (community_id is not null and public.v17_can_manage_community(community_id)))
-);
+with check (public.v17_is_admin() or (community_id is not null and public.v17_can_manage_community(community_id)));
 
 create policy v17_offerings_read_scope on public.v17_offerings for select to authenticated
 using (public.v17_is_admin() or public.v17_is_district_reader() or public.v17_can_manage_community(community_id));
-create policy v17_offerings_write_scope on public.v17_offerings for all to authenticated
-using (public.v17_is_admin() or public.v17_can_manage_community(community_id))
+create policy v17_offerings_insert_scope on public.v17_offerings for insert to authenticated
 with check (
   created_by=(select auth.uid()) and
   (public.v17_is_admin() or public.v17_can_manage_community(community_id))
   and (public.v17_is_admin() or status in ('draft','submitted'))
 );
+create policy v17_offerings_update_scope on public.v17_offerings for update to authenticated
+using (public.v17_is_admin() or public.v17_can_manage_community(community_id))
+with check ((public.v17_is_admin() or public.v17_can_manage_community(community_id))
+  and (public.v17_is_admin() or status in ('draft','submitted')));
 
-create policy v17_secretariat_admin_only on public.v17_secretariat_records for all to authenticated
-using (public.v17_is_admin())
+create policy v17_secretariat_read_admin on public.v17_secretariat_records for select to authenticated
+using (public.v17_is_admin());
+create policy v17_secretariat_insert_admin on public.v17_secretariat_records for insert to authenticated
 with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_secretariat_update_admin on public.v17_secretariat_records for update to authenticated
+using (public.v17_is_admin()) with check (public.v17_is_admin());
 
 create policy v17_archive_read_scope on public.v17_archive_documents for select to authenticated
 using (
