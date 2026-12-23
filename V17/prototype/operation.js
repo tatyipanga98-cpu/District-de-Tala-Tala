@@ -45,16 +45,16 @@
     const roles=await request("/rest/v1/v17_user_roles?select=role_code,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&active=eq.true");
     const valid=roles.filter(r=>new Date(r.valid_from)<=new Date() && (!r.valid_until || new Date(r.valid_until)>new Date()));
     const registrar=valid.find(r=>r.role_code==="community_registrar");
-    if (!registrar) throw new Error("Aucun mandat actif de responsable de communauté n’est associé à ce compte.");
+    if (!registrar) throw new Error("Aucun accès technique actif de saisie communautaire n’est associé à ce compte.");
     const assignments=await request("/rest/v1/v17_community_assignments?select=community_id,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&assignment_code=eq.community_registrar&active=eq.true");
     const allowed=assignments.filter(a=>new Date(a.valid_from)<=new Date() && (!a.valid_until || new Date(a.valid_until)>new Date()));
-    if (allowed.length!==1) throw new Error("Votre affectation communautaire est absente ou ambiguë. Contactez l’administration.");
+    if (allowed.length!==1) throw new Error("Votre affectation technique à une communauté est absente ou ambiguë. Contactez l’administration.");
     state.communityId=allowed[0].community_id;
     const communities=await request("/rest/v1/communities?select=id,name&id=eq."+encodeURIComponent(state.communityId));
     state.communityName=communities?.[0]?.name || "Communauté affectée";
     $("loginPanel").hidden=true; $("directoryPanel").hidden=false; $("signOut").hidden=false;
     $("sessionLabel").textContent=state.user.email || "Compte connecté";
-    $("communityCaption").textContent=state.communityName+" · périmètre de consultation et de saisie";
+    $("communityCaption").textContent=state.communityName+" · périmètre technique de consultation et de saisie";
     await loadPeople();
   }
   function signOut(clear=true) {
