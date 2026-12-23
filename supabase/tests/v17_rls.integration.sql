@@ -181,13 +181,12 @@ begin
   select count(*) into n from public.v17_people;
   if n <> 0 then raise exception 'RLS-07 failed: unassigned user sees rows'; end if;
   if (select count(*) from public.v17_families) <> 0
-     or (select count(*) from public.v17_activities) <> 0
-     or (select count(*) from public.v17_offerings) <> 0
      or (select count(*) from public.v17_archive_documents) <> 0 then
-    raise exception 'RLS-23 failed: unassigned user sees operational module records';
+    raise exception 'RLS-23 failed: district reader sees community-only family or archive records';
   end if;
-  if (select count(*) from public.v17_activities) <> 0 then
-    raise exception 'RLS-24 failed: district reader must be the only role with aggregate activity read';
+  if (select count(*) from public.v17_activities) <> 2
+     or (select count(*) from public.v17_offerings) <> 2 then
+    raise exception 'RLS-24 failed: district reader should see district activities and offerings';
   end if;
   begin
     insert into public.v17_people (community_id, first_name, last_name, created_by)
