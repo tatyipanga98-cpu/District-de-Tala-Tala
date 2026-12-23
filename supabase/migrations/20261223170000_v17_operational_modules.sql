@@ -194,10 +194,10 @@ declare v_id uuid; v_action text;
 begin
   v_id:=case when tg_op='DELETE' then old.id else new.id end;
   if tg_op='INSERT' then v_action:='created';
-  elsif tg_table_name='v17_offerings' and new.status='submitted' and old.status<>'submitted' then v_action:='submitted';
-  elsif tg_table_name='v17_offerings' and new.status='validated' and old.status<>'validated' then v_action:='validated';
-  elsif tg_table_name='v17_archive_documents' and new.archived_at is not null and old.archived_at is null then v_action:='archived';
-  elsif tg_table_name='v17_families' and new.status='archived' and old.status<>'archived' then v_action:='archived';
+  elsif tg_table_name='v17_offerings' and to_jsonb(new)->>'status'='submitted' and to_jsonb(old)->>'status'<>'submitted' then v_action:='submitted';
+  elsif tg_table_name='v17_offerings' and to_jsonb(new)->>'status'='validated' and to_jsonb(old)->>'status'<>'validated' then v_action:='validated';
+  elsif tg_table_name='v17_archive_documents' and to_jsonb(new)->>'archived_at' is not null and to_jsonb(old)->>'archived_at' is null then v_action:='archived';
+  elsif tg_table_name='v17_families' and to_jsonb(new)->>'status'='archived' and to_jsonb(old)->>'status'<>'archived' then v_action:='archived';
   else v_action:='updated';
   end if;
   insert into public.v17_records_audit(actor_id,entity_type,entity_id,action)
