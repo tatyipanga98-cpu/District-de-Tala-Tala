@@ -202,7 +202,7 @@ begin
   end if;
   insert into public.v17_records_audit(actor_id,entity_type,entity_id,action)
   values(auth.uid(),tg_table_name,v_id,v_action);
-  return coalesce(new,old);
+  return new;
 end;
 $$;
 revoke all on function public.v17_audit_operational_record() from public,anon,authenticated;
