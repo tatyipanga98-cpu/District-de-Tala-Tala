@@ -47,15 +47,39 @@ Deno.serve(async (req) => {
   const communityId = body.community_id ?? null;
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (action === "commission_create") {
+    const code = typeof (body as Record<string, unknown>).code === "string" ? String((body as Record<string, unknown>).code).trim().toUpperCase() : "";
+    const name = typeof (body as Record<string, unknown>).name === "string" ? String((body as Record<string, unknown>).name).trim() : "";
+    const description = typeof (body as Record<string, unknown>).description === "string" ? String((body as Record<string, unknown>).description).trim() : null;
+    if (!/^[A-Z0-9_-]{2,40}$/.test(code) || name.length < 2 || name.length > 120) return reply({ error: "Code ou nom de commission invalide." }, 400, headers);
+    const { data, error } = await admin.from("v17_commissions").insert({ code, name, description, created_by: authData.user.id }).select("id,code,name").single();
+    if (error) return reply({ error: "Création de la commission impossible ; vérifiez que son code est unique." }, 400, headers);
+    return reply({ ok: true, commission: data }, 200, headers);
+  }
+  if (action === "commission_assign" || action === "commission_revoke") {
+    const commissionId = typeof (body as Record<string, unknown>).commission_id === "string" ? String((body as Record<string, unknown>).commission_id) : "";
+    if (!UUID.test(commissionId) || !UUID.test(targetId)) return reply({ error: "Commission ou compte invalide." }, 400, headers);
+    if (action === "commission_assign") {
+      const { error } = await admin.from("v17_commission_assignments").upsert({ commission_id: commissionId, user_id: targetId, created_by: authData.user.id, active: true, valid_from: new Date().toISOString(), valid_until: null }, { onConflict: "commission_id,user_id" });
+      if (error) return reply({ error: "Affectation du rapporteur impossible." }, 400, headers);
+    } else {
+      const { error } = await admin.from("v17_commission_assignments").update({ active: false, valid_until: new Date().toISOString() }).eq("commission_id", commissionId).eq("user_id", targetId).eq("active", true);
+      if (error) return reply({ error: "Retrait de l'affectation impossible." }, 400, headers);
+    }
+    return reply({ ok: true, action, commission_id: commissionId, user_id: targetId }, 200, headers);
+  }
+
   if (action === "list") {
-    const [usersResult, rolesResult, assignmentsResult, communitiesResult, auditResult] = await Promise.all([
+    const [usersResult, rolesResult, assignmentsResult, communitiesResult, auditResult, commissionsResult, commissionAssignmentsResult] = await Promise.all([
       admin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
       admin.from("v17_user_roles").select("id,user_id,role_code,active,valid_from,valid_until,created_at,created_by").order("created_at", { ascending: false }),
       admin.from("v17_community_assignments").select("id,user_id,community_id,assignment_code,active,valid_from,valid_until,created_at,created_by").order("created_at", { ascending: false }),
       admin.from("communities").select("id,name").order("name"),
       admin.from("v17_audit_log").select("id,actor_id,action,target_user_id,role_code,community_id,created_at").order("created_at", { ascending: false }).limit(100),
+      admin.from("v17_commissions").select("id,code,name,description,active,created_at").order("name"),
+      admin.from("v17_commission_assignments").select("id,commission_id,user_id,active,valid_from,valid_until,created_at").order("created_at", { ascending: false }),
     ]);
-    if (usersResult.error || rolesResult.error || assignmentsResult.error || communitiesResult.error || auditResult.error) {
+    if (usersResult.error || rolesResult.error || assignmentsResult.error || communitiesResult.error || auditResult.error || commissionsResult.error || commissionAssignmentsResult.error) {
       return reply({ error: "Lecture du registre administratif impossible." }, 500, headers);
     }
     return reply({
@@ -64,6 +88,8 @@ Deno.serve(async (req) => {
       assignments: assignmentsResult.data,
       communities: communitiesResult.data,
       audit: auditResult.data,
+      commissions: commissionsResult.data,
+      commissionAssignments: commissionAssignmentsResult.data,
     }, 200, headers);
   }
   if (!["grant", "revoke"].includes(action ?? "") || !UUID.test(targetId) || !ROLES.has(role)) {
