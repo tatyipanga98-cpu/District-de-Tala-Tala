@@ -88,6 +88,7 @@ jobs:
           test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
           test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
           test -f supabase/migrations/20261223160000_v17_audit_log_compatibility_bridge.sql
+          test -f supabase/migrations/20261223170000_v17_operational_modules.sql
           grep -q "local/test database first" supabase/migrations/20261223000100_v17_shared_project_core.sql
           test -f V17/DECISION-COHABITATION-SUPABASE-FREE.md
           grep -q "aucune modification de la base active" V17/DECISION-COHABITATION-SUPABASE-FREE.md
@@ -136,6 +137,12 @@ jobs:
           insert into public.communities(id) values
             ('20000000-0000-4000-8000-000000000001'),
             ('20000000-0000-4000-8000-000000000002');
+          create schema storage;
+          create table storage.buckets (id text primary key, name text not null, public boolean not null default false);
+          create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text not null, name text not null);
+          create or replace function storage.foldername(text) returns text[] language sql immutable as $ select string_to_array($1, '/')[:-1] $;
+          grant usage on schema storage to authenticated;
+          grant execute on function storage.foldername(text) to authenticated;
           SQL
 
       - name: Apply V17 migration to ephemeral PostgreSQL
@@ -147,6 +154,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223160000_v17_audit_log_compatibility_bridge.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223170000_v17_operational_modules.sql
 
       - name: Run multi-community RLS integration tests
         env:
