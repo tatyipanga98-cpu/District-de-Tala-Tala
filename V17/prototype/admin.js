@@ -3,7 +3,7 @@
 const cfg=window.TT_CONFIG||{},base=String(cfg.SUPABASE_URL||"").replace(/\/$/,""),key=cfg.SUPABASE_KEY||"";
 const $=id=>document.getElementById(id);
 const state={token:null,refresh:null,user:null,users:[],roles:[],assignments:[],communities:[],audit:[],commissions:[],commissionAssignments:[]};
-const labels={community_registrar:"Responsable de communauté (RC)",district_reader:"Lecture du district (RD / SRD)",commission_reporter:"Rapporteur de commission",technical_admin:"Administrateur technique"};
+const labels={community_registrar:"Accès de saisie communautaire (rôle technique)",district_reader:"Lecture agrégée du district (rôle technique)",commission_reporter:"Rapporteur de commission",technical_admin:"Administrateur technique"};
 function msg(id,value,error=false){$(id).textContent=value;$(id).classList.toggle("error",error);}
 async function auth(path,body,session=false){const headers=new Headers({"apikey":key,"Content-Type":"application/json"});if(session&&state.token)headers.set("Authorization","Bearer "+state.token);const r=await fetch(base+path,{method:"POST",headers,body:JSON.stringify(body),cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.msg||d.message||d.error||"Connexion refusée ("+r.status+").");return d;}
 async function adminAction(body){return auth("/functions/v1/v17-provision-role",body,true);}
