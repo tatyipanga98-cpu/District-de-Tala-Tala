@@ -69,7 +69,7 @@ function canCommission(){return canAdmin()||state.roles.includes("commission_rep
 function navItems(){
  const out=[["dashboard","⌂"]];
  if(canAdmin()||canCommunity())out.push(["directory","♙"],["families","⌂"]);
- if(canAdmin()||canCommunity()||state.roles.includes("district_reader"))out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
+ if(canAdmin()||canCommunity()||canDistrict())out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
  if(canAdmin()||canAuthority())out.push(["secretariat","✉"]);
  if(canCommission()||state.roles.includes("district_reader"))out.push(["commissions","✳"]);
  return out;
@@ -264,10 +264,10 @@ async function renderArchives(){
  const filter=state.communityId?"&community_id=eq."+state.communityId:"";
  state.archives=await api("/rest/v1/v17_archive_documents?select=id,community_id,title,category,file_name,content_type,byte_size,storage_path,visibility,archived_at,created_at&archived_at=is.null&order=created_at.desc"+filter);
  const p=panel("Documents disponibles","Les fichiers sont conservés dans le bucket privé V17. Les liens de téléchargement sont temporaires.");
- const bar=node("div","toolbar");bar.append(node("span","sub",state.archives.length+" document(s) accessible(s)"));if(canAdmin()||canCommunity())bar.append(actionButton("＋ Déposer un document",()=>archiveForm()));p.append(bar);
+ const bar=node("div","toolbar");bar.append(node("span","sub",state.archives.length+" document(s) accessible(s)"));if(canAdmin()||canCommunity()||canAuthority())bar.append(actionButton("＋ Déposer un document",()=>archiveForm()));p.append(bar);
  const rows=state.archives.map(x=>[x.title,x.category,state.communities.find(c=>c.id===x.community_id)?.name||"District",x.file_name,(x.byte_size/1024).toFixed(0)+" Ko",x.visibility==="district"?"District":"Communauté","Télécharger"]);
  p.append(table(["Titre","Catégorie","Périmètre","Fichier","Taille","Visibilité",""],rows));
- p.querySelectorAll("tbody tr").forEach((tr,i)=>{const cell=tr.lastElementChild,doc=state.archives[i];cell.replaceChildren(actionButton("Télécharger",()=>downloadArchive(doc)));if(canAdmin())cell.append(actionButton("Archiver",async()=>{if(!confirm("Archiver ce document ? Le fichier reste conservé dans le stockage privé."))return;try{await api("/rest/v1/v17_archive_documents?id=eq."+doc.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({archived_at:new Date().toISOString()})});toast("Document archivé.");await renderArchives();}catch(e){toast(e.message);}},"action danger"));});
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const cell=tr.lastElementChild,doc=state.archives[i];cell.replaceChildren(actionButton("Télécharger",()=>downloadArchive(doc)));if(canAdmin()||(canAuthority()&&doc.visibility==="district"))cell.append(actionButton("Archiver",async()=>{if(!confirm("Archiver ce document ? Le fichier reste conservé dans le stockage privé."))return;try{await api("/rest/v1/v17_archive_documents?id=eq."+doc.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({archived_at:new Date().toISOString()})});toast("Document archivé.");await renderArchives();}catch(e){toast(e.message);}},"action danger"));});
  $("content").append(p);
 }
 async function archiveForm(){
@@ -280,8 +280,8 @@ async function archiveForm(){
  const actions=node("div","form-actions"),save=node("button","primary","Téléverser le document");save.type="submit";actions.append(save);form.append(actions);
  form.addEventListener("submit",async e=>{e.preventDefault();const f=form.elements.namedItem("file").files[0];if(!f)return;if(f.size>20*1024*1024){toast("Le fichier dépasse 20 Mo.");return;}const allowed=["application/pdf","image/png","image/jpeg","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];if(!allowed.includes(f.type)){toast("Format non autorisé.");return;}
   const communityId=canAdmin()?(form.elements.namedItem("community_id")?.value||null):state.communityId;
-  const vis=canAdmin()?(form.elements.namedItem("visibility")?.value||"community"):"community";
-  if(vis==="district"&&!canAdmin()){toast("Seule l’administration peut déposer un document de district.");return;}
+  const vis=canAdmin()?(form.elements.namedItem("visibility")?.value||"community"):(canAuthority()?"district":"community");
+  if(vis==="district"&&!(canAdmin()||canAuthority())){toast("Seule l’administration ou une autorité du district peut déposer un document de district.");return;}
   if(vis==="community"&&!communityId){toast("Sélectionnez une communauté.");return;}
   const id=crypto.randomUUID(),path=(vis==="district"?"district":communityId)+"/"+id+"/"+f.name;
   try{
