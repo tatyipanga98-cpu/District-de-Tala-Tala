@@ -140,3 +140,19 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/tests/v17_rls.integration.sql
+
+  v17-edge-function:
+    name: V17 provisioning Edge Function type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Format check
+        run: deno fmt --check supabase/functions/v17-provision-role/index.ts
+      - name: Type check
+        run: deno check supabase/functions/v17-provision-role/index.ts
