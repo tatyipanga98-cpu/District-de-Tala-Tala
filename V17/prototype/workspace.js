@@ -43,7 +43,8 @@ async function resolveAccess(){
  state.communities=communities||[];
  if(!state.roles.length)throw new Error("Aucun mandat V17 actif n’est associé à ce compte.");
  const own=state.assignments.filter(x=>x.assignment_code==="community_registrar");
- if(own.length===1){state.communityId=own[0].community_id;state.communityName=state.communities.find(c=>c.id===state.communityId)?.name||"Communauté affectée";}
+ if(canAdmin()){state.communityId=null;state.communityName="Périmètre district";}
+ else if(own.length===1){state.communityId=own[0].community_id;state.communityName=state.communities.find(c=>c.id===state.communityId)?.name||"Communauté affectée";}
  else if(own.length>1&&!state.roles.includes("technical_admin"))throw new Error("Plusieurs communautés sont affectées à ce compte. L’administration doit clarifier le périmètre.");
  else {state.communityId=null;state.communityName="Périmètre district";}
  renderNavigation();
@@ -262,7 +263,7 @@ async function archiveForm(){
  const title=field("Titre du document","title","text",true),category=field("Catégorie","category","text",true),desc=field("Description","description","textarea"),file=field("Fichier","file","file",true),visibility=field("Visibilité","visibility","",true,[{label:"Communauté",value:"community"},{label:"District",value:"district"}]);
  file.querySelector("input").accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx";
  [title,category,desc,file].forEach(x=>form.append(x));
- if(canAdmin()){form.append(visibility);const comm=field("Communauté (vide pour district)","community_id","",false,[{label:"District",value:""},...state.communities.map(c=>({label:c.name,value:c.id}))]);form.append(comm);}
+ if(canAdmin()){form.append(visibility);const comm=field("Communauté (vide pour district)","community_id","",false,[{label:"District",value:""},...state.communities.map(c=>({label:c.name,value:c.id}))]);form.append(comm);visibility.querySelector("select").addEventListener("change",()=>{comm.querySelector("select").required=visibility.querySelector("select").value==="community";});}
  const actions=node("div","form-actions"),save=node("button","primary","Téléverser le document");save.type="submit";actions.append(save);form.append(actions);
  form.addEventListener("submit",async e=>{e.preventDefault();const f=form.elements.namedItem("file").files[0];if(!f)return;if(f.size>20*1024*1024){toast("Le fichier dépasse 20 Mo.");return;}const allowed=["application/pdf","image/png","image/jpeg","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"];if(!allowed.includes(f.type)){toast("Format non autorisé.");return;}
   const communityId=canAdmin()?(form.elements.namedItem("community_id")?.value||null):state.communityId;
@@ -280,7 +281,7 @@ async function archiveForm(){
  p.append(form);$("content").append(p);
 }
 async function downloadArchive(doc){
- try{const r=await api("/storage/v1/object/sign/v17-archives/"+doc.storage_path.split("/").map(encodeURIComponent).join("/"),{method:"POST",body:JSON.stringify({expiresIn:300})});const url=base+(r.signedURL.startsWith("/")?r.signedURL:"/"+r.signedURL);window.open(url,"_blank","noopener");}catch(e){toast("Téléchargement refusé : "+e.message);}
+ try{const r=await api("/storage/v1/object/sign/v17-archives/"+doc.storage_path.split("/").map(encodeURIComponent).join("/"),{method:"POST",body:JSON.stringify({expiresIn:300})});const url=base+(r.signedURL.startsWith("/")?r.signedURL:"/"+r.signedURL);const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.click();}catch(e){toast("Téléchargement refusé : "+e.message);}
 }
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginMessage","Vérification de l’identité et des droits…");try{await signIn($("loginEmail").value.trim(),$("loginPassword").value);}catch(err){message("loginMessage",err.message,true);}});
 $("signOut").addEventListener("click",signOut);
