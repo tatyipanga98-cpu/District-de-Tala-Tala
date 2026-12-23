@@ -15,12 +15,24 @@ insert into public.v17_community_assignments (user_id, community_id, assignment_
   ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','community_registrar','10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','community_registrar','10000000-0000-4000-8000-000000000002');
 
+insert into public.v17_commissions (id,code,name,created_by) values
+  ('30000000-0000-4000-8000-000000000001','MUSIQUE','Commission de musique','10000000-0000-4000-8000-000000000001'),
+  ('30000000-0000-4000-8000-000000000002','SOCIAL','Commission sociale','10000000-0000-4000-8000-000000000002');
+insert into public.v17_commission_assignments (commission_id,user_id,created_by) values
+  ('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001'),
+  ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002');
+
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
 insert into public.v17_people (community_id, first_name, last_name, created_by)
 values ('20000000-0000-4000-8000-000000000001','Alice','Communauté A','10000000-0000-4000-8000-000000000001');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 insert into public.v17_people (community_id, first_name, last_name, created_by)
 values ('20000000-0000-4000-8000-000000000002','Benoît','Communauté B','10000000-0000-4000-8000-000000000002');
+
+-- Commission assignments are independent from community registrar mandates.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+insert into public.v17_commission_reports (commission_id,title,reporting_period_start,reporting_period_end,content,status,created_by)
+values ('30000000-0000-4000-8000-000000000001','Rapport de novembre','2026-11-01','2026-11-30','Compte rendu de la commission de musique pour le mois.', 'submitted','10000000-0000-4000-8000-000000000001');
 
 -- RC A can read only A.
 set local role authenticated;
@@ -33,6 +45,25 @@ begin
   if exists (select 1 from public.v17_people where first_name = 'Benoît') then
     raise exception 'RLS-02 failed: RC A sees community B';
   end if;
+  if (select count(*) from public.v17_commissions) <> 1 then
+    raise exception 'RLS-09 failed: commission visibility is not limited to assigned commission';
+  end if;
+  if (select count(*) from public.v17_commission_reports) <> 1 then
+    raise exception 'RLS-10 failed: assigned commission report is not visible';
+  end if;
+  begin
+    insert into public.v17_commission_reports (commission_id,title,reporting_period_start,reporting_period_end,content,created_by)
+    values ('30000000-0000-4000-8000-000000000002','Rapport interdit','2026-11-01','2026-11-30','Tentative de dépôt hors périmètre.','10000000-0000-4000-8000-000000000001');
+    raise exception 'RLS-11 failed: report insert outside commission accepted';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.v17_commission_reports set content='Modification après soumission.'
+      where title='Rapport de novembre';
+    raise exception 'RLS-12 failed: submitted report was editable';
+  exception when raise_exception then
+    if sqlerrm like 'RLS-12 failed:%' then raise; end if;
+  end;
   begin
     insert into public.v17_people (community_id, first_name, last_name, created_by)
     values ('20000000-0000-4000-8000-000000000002','Intrus','Test','10000000-0000-4000-8000-000000000001');
