@@ -26,6 +26,9 @@ create table public.v17_user_roles (
 create index v17_user_roles_user_active_idx
   on public.v17_user_roles(user_id, role_code)
   where active = true;
+create unique index v17_user_roles_one_active_idx
+  on public.v17_user_roles(user_id, role_code)
+  where active = true;
 
 create table public.v17_community_assignments (
   id uuid primary key default gen_random_uuid(),
@@ -42,6 +45,24 @@ create table public.v17_community_assignments (
 create index v17_assignments_user_community_idx
   on public.v17_community_assignments(user_id, community_id)
   where active = true;
+create unique index v17_assignments_one_active_idx
+  on public.v17_community_assignments(user_id, community_id, assignment_code)
+  where active = true;
+
+create table public.v17_audit_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid not null references auth.users(id) on delete restrict,
+  action text not null check (action in ('role_granted','role_revoked')),
+  target_user_id uuid not null references auth.users(id) on delete restrict,
+  role_code text not null,
+  community_id uuid references public.communities(id) on delete restrict,
+  created_at timestamptz not null default now()
+);
+create index v17_audit_log_created_at_idx on public.v17_audit_log(created_at desc);
+alter table public.v17_audit_log enable row level security;
+alter table public.v17_audit_log force row level security;
+revoke all on public.v17_audit_log from public, anon, authenticated;
+grant all on public.v17_audit_log to service_role;
 
 create table public.v17_people (
   id uuid primary key default gen_random_uuid(),
