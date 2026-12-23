@@ -14,7 +14,7 @@ async function api(path,opt={},session=true){
  if(!base||!key)throw new Error("Configuration Supabase absente.");
  const headers=new Headers(opt.headers||{});headers.set("apikey",key);
  if(session&&state.token)headers.set("Authorization","Bearer "+state.token);
- if(opt.body&&!(opt.body instanceof FormData)&&typeof opt.body!=="string")headers.set("Content-Type","application/json");
+ if(opt.body&&!(opt.body instanceof FormData)&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
  let r=await fetch(base+path,{...opt,headers,cache:"no-store"});
  if(r.status===401&&session&&state.refresh){await refreshSession();headers.set("Authorization","Bearer "+state.token);r=await fetch(base+path,{...opt,headers,cache:"no-store"});}
  const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
@@ -146,8 +146,8 @@ async function personForm(person=null){
  const actions=node("div","form-actions");actions.append(actionButton("Annuler",()=>p.remove()));const save=node("button","primary","Enregistrer la fiche");save.type="submit";actions.append(save);form.append(actions);
  const vals={last_name:person?.last_name||"",first_name:person?.first_name||"",preferred_name:person?.preferred_name||"",birth_date:person?.birth_date||"",phone:person?.phone||"",arrival_date:person?.arrival_date||"",family_situation:person?.family_situation||"",record_status:person?.record_status||"draft",verification_status:person?.verification_status||"to_confirm"};
  Object.entries(vals).forEach(([k,v])=>{const el=form.elements.namedItem(k);if(el)el.value=v;});
- if(fCommunity)fCommunity.querySelector("select").value=person?.community_id||state.communities[0]?.id||"";
- form.addEventListener("submit",async e=>{e.preventDefault();const payload={};["last_name","first_name","preferred_name","birth_date","phone","arrival_date","family_situation","record_status","verification_status"].forEach(k=>{const v=form.elements.namedItem(k).value;payload[k]=v||null;});payload.last_name=payload.last_name?.trim();payload.first_name=payload.first_name?.trim();if(!payload.last_name||!payload.first_name)return;if(canAdmin())payload.community_id=form.elements.namedItem("community_id").value;else payload.community_id=state.communityId;
+ if(fCommunity){fCommunity.querySelector("select").value=person?.community_id||state.communities[0]?.id||"";fCommunity.querySelector("select").disabled=!!person;}
+ form.addEventListener("submit",async e=>{e.preventDefault();const payload={};["last_name","first_name","preferred_name","birth_date","phone","arrival_date","family_situation","record_status","verification_status"].forEach(k=>{const v=form.elements.namedItem(k).value;payload[k]=v||null;});payload.last_name=payload.last_name?.trim();payload.first_name=payload.first_name?.trim();if(!payload.last_name||!payload.first_name)return;if(canAdmin()&&!person)payload.community_id=form.elements.namedItem("community_id").value;else payload.community_id=state.communityId;
   try{if(person)await api("/rest/v1/v17_people?id=eq."+person.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify(payload)});else{payload.created_by=state.user.id;await api("/rest/v1/v17_people",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify(payload)});}toast("Fiche enregistrée.");await renderDirectory();}catch(err){toast(err.message);}
  });
  if(person&&(canAdmin()||canCommunity())){const archive=actionButton(person.record_status==="archived"?"Fiche archivée":"Archiver",async()=>{if(!confirm("Archiver cette fiche sans supprimer son historique ?"))return;try{await api("/rest/v1/v17_people?id=eq."+person.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({record_status:"archived"})});toast("Fiche archivée.");await renderDirectory();}catch(e){toast(e.message);}},"action danger");actions.prepend(archive);}
@@ -162,7 +162,8 @@ async function renderFamilies(){
  ]);
  state.families=families;const p=panel("Dossiers familiaux","Chaque lien est déclaré et vérifié avant enregistrement.");
  const bar=node("div","toolbar");if(canAdmin()||canCommunity())bar.append(actionButton("＋ Nouveau dossier familial",()=>familyForm(people)));p.append(bar);
- p.append(table(["Dossier","Communauté","Membres","État"],families.map(f=>[f.family_label,state.communities.find(c=>c.id===f.community_id)?.name||"—",members.filter(m=>m.family_id===f.id).length,f.status])));
+ p.append(table(["Dossier","Communauté","Membres","État",""],families.map(f=>[f.family_label,state.communities.find(c=>c.id===f.community_id)?.name||"—",members.filter(m=>m.family_id===f.id).length,f.status,""])));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>tr.lastElementChild.replaceChildren(actionButton("Ajouter un membre",()=>addFamilyMember(families[i],people))));
  const mp=panel("Liens familiaux enregistrés","Les liens sont limités à une même communauté et conservés sans supposition.");
  mp.append(table(["Dossier","Fidèle","Lien déclaré","Note"],members.map(m=>[families.find(f=>f.id===m.family_id)?.family_label||"—",m.person?[m.person.last_name,m.person.first_name].join(" "):"—",m.relationship_code,m.relationship_note||"—"])));
  $("content").append(p,mp);
@@ -176,6 +177,18 @@ async function familyForm(people){
  const actions=node("div","form-actions"),save=node("button","primary","Créer le dossier");save.type="submit";actions.append(save);form.append(actions);
  form.addEventListener("submit",async e=>{e.preventDefault();const payload={family_label:form.elements.namedItem("family_label").value.trim(),notes:form.elements.namedItem("notes").value||null,community_id:canAdmin()?form.elements.namedItem("community_id").value:state.communityId,created_by:state.user.id};try{await api("/rest/v1/v17_families",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify(payload)});toast("Dossier familial créé.");await renderFamilies();}catch(err){toast(err.message);}});
  p.append(form);$("content").append(p);
+}
+async function addFamilyMember(family,people){
+ const choices=people.filter(p=>p.community_id===family.community_id);
+ if(!choices.length){toast("Aucun fidèle actif dans cette communauté.");return;}
+ const p=panel("Ajouter un membre · "+family.family_label,"Le lien familial est enregistré uniquement après sélection explicite.");
+ const form=document.createElement("form");form.className="form-grid";
+ const person=field("Fidèle","person_id","",true,choices.map(x=>({label:x.last_name+" "+x.first_name,value:x.id})));
+ const relation=field("Lien déclaré","relationship_code","",true,[{label:"Parent",value:"parent"},{label:"Enfant",value:"child"},{label:"Conjoint(e)",value:"spouse"},{label:"Tuteur / responsable légal",value:"guardian"},{label:"Autre lien",value:"other"}]);
+ const note=field("Précision facultative","relationship_note","textarea");form.append(person,relation,note);
+ const actions=node("div","form-actions"),save=node("button","primary","Ajouter le lien");save.type="submit";actions.append(save);form.append(actions);
+ form.addEventListener("submit",async e=>{e.preventDefault();try{await api("/rest/v1/v17_family_members",{method:"POST",headers:{Prefer:"return=minimal"},body:JSON.stringify({family_id:family.id,person_id:form.elements.namedItem("person_id").value,relationship_code:form.elements.namedItem("relationship_code").value,relationship_note:form.elements.namedItem("relationship_note").value||null,created_by:state.user.id})});toast("Lien familial ajouté.");await renderFamilies();}catch(err){toast(err.message);}});
+ p.append(form);$("content").append(p);p.scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function renderActivities(){
  setPage("activities","CALENDRIER ET ACTIVITÉS","Planifier et suivre les activités du district et des communautés.");
