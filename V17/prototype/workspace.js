@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const cfg=window.TT_CONFIG||{},base=String(cfg.SUPABASE_URL||"").replace(/\/$/,""),key=cfg.SUPABASE_KEY||"";
-const $=id=>document.getElementById(id),state={token:null,refresh:null,user:null,roles:[],assignments:[],commissionAssignments:[],communities:[],communityId:null,communityName:"",current:"dashboard",people:[],families:[],activities:[],offerings:[],secretariat:[],archives:[],stats:[]};
+const $=id=>document.getElementById(id),state={token:null,refresh:null,user:null,roles:[],assignments:[],commissionAssignments:[],organizationFunctions:[],communities:[],communityId:null,communityName:"",current:"dashboard",people:[],families:[],activities:[],offerings:[],secretariat:[],archives:[],stats:[]};
 const sessionKey="tt_v17_workspace";
 const roleNames={technical_admin:"Administrateur technique",district_reader:"Lecture agrégée du district",community_registrar:"Saisie communautaire",commission_reporter:"Rapporteur de commission"};
 const moduleNames={dashboard:"Vue d’ensemble",directory:"Répertoire des fidèles",families:"Familles",activities:"Activités",offerings:"Offrandes",secretariat:"Secrétariat",archives:"Archives",commissions:"Commissions"};
@@ -31,15 +31,17 @@ async function signIn(email,password){
 }
 async function resolveAccess(){
  const uid=state.user.id;
- const [roles,assignments,commissionAssignments,communities]=await Promise.all([
+ const [roles,assignments,commissionAssignments,communities,orgAssignments]=await Promise.all([
   api("/rest/v1/v17_user_roles?select=role_code,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&active=eq.true"),
   api("/rest/v1/v17_community_assignments?select=community_id,assignment_code,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&active=eq.true"),
   api("/rest/v1/v17_commission_assignments?select=commission_id,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&active=eq.true"),
-  api("/rest/v1/rpc/v17_list_communities",{method:"POST",body:"{}"})
+  api("/rest/v1/rpc/v17_list_communities",{method:"POST",body:"{}"}),
+  api("/rest/v1/v17_organization_assignments?select=function_code,community_id,commission_id,active,valid_from,valid_until&user_id=eq."+encodeURIComponent(uid)+"&active=eq.true")
  ]);
  state.roles=(roles||[]).filter(active).map(x=>x.role_code);
  state.assignments=(assignments||[]).filter(active);
  state.commissionAssignments=(commissionAssignments||[]).filter(active);
+ state.organizationFunctions=(orgAssignments||[]).filter(active).map(x=>x.function_code);
  state.communities=communities||[];
  if(!state.roles.length)throw new Error("Aucun mandat V17 actif n’est associé à ce compte.");
  const own=state.assignments.filter(x=>x.assignment_code==="community_registrar");
@@ -51,20 +53,21 @@ async function resolveAccess(){
  $("loginScreen").hidden=true;$("app").hidden=false;
  $("userEmail").textContent=state.user.email||"Compte connecté";
  $("userInitials").textContent=(state.user.email||"TT").slice(0,2).toUpperCase();
- $("userScope").textContent=state.roles.map(r=>roleNames[r]||r).join(" · ");
+ $("userScope").textContent=[...state.roles.map(r=>roleNames[r]||r),...state.organizationFunctions.map(x=>({RD:"Responsable de district",SRD:"Suppléant du responsable de district",CO:"Chargé d’organisation",RC:"Responsable de communauté",commission_responsible:"Responsable de commission"}[x]||x))].join(" · ");
  $("today").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  await navigate("dashboard");
 }
 function signOut(){state.token=null;state.refresh=null;state.user=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
 function canAdmin(){return state.roles.includes("technical_admin");}
-function canDistrict(){return canAdmin()||state.roles.includes("district_reader");}
+function canAuthority(){return state.organizationFunctions.some(x=>["RD","SRD","CO"].includes(x));}
+function canDistrict(){return canAdmin()||state.roles.includes("district_reader")||canAuthority();}
 function canCommunity(){return state.roles.includes("community_registrar");}
 function canCommission(){return canAdmin()||state.roles.includes("commission_reporter");}
 function navItems(){
  const out=[["dashboard","⌂"]];
  if(canAdmin()||canCommunity())out.push(["directory","♙"],["families","⌂"]);
  if(canAdmin()||canCommunity()||state.roles.includes("district_reader"))out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
- if(canAdmin())out.push(["secretariat","✉"]);
+ if(canAdmin()||canAuthority())out.push(["secretariat","✉"]);
  if(canCommission()||state.roles.includes("district_reader"))out.push(["commissions","✳"]);
  return out;
 }
