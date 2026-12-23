@@ -201,6 +201,8 @@ create trigger v17_activities_stamp before insert or update on public.v17_activi
 create trigger v17_offerings_stamp before insert or update on public.v17_offerings for each row execute function public.v17_stamp_actor();
 create trigger v17_secretariat_stamp before insert or update on public.v17_secretariat_records for each row execute function public.v17_stamp_actor();
 
+create trigger v17_people_audit after insert or update on public.v17_people for each row execute function public.v17_audit_operational_record();
+create trigger v17_person_sacraments_audit after insert or update on public.v17_person_sacraments for each row execute function public.v17_audit_operational_record();
 create trigger v17_families_audit after insert or update on public.v17_families for each row execute function public.v17_audit_operational_record();
 create trigger v17_family_members_audit after insert or update on public.v17_family_members for each row execute function public.v17_audit_operational_record();
 create trigger v17_activities_audit after insert or update on public.v17_activities for each row execute function public.v17_audit_operational_record();
@@ -222,6 +224,21 @@ alter table public.v17_archive_documents enable row level security;
 alter table public.v17_archive_documents force row level security;
 alter table public.v17_records_audit enable row level security;
 alter table public.v17_records_audit force row level security;
+
+-- Technical administrators have full V17 directory and sacrament access.
+create policy v17_people_admin_read_all on public.v17_people for select to authenticated
+using (public.v17_is_admin());
+create policy v17_people_admin_insert_all on public.v17_people for insert to authenticated
+with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_people_admin_update_all on public.v17_people for update to authenticated
+using (public.v17_is_admin()) with check (public.v17_is_admin() and updated_by=(select auth.uid()));
+
+create policy v17_sacraments_admin_read_all on public.v17_person_sacraments for select to authenticated
+using (public.v17_is_admin());
+create policy v17_sacraments_admin_insert_all on public.v17_person_sacraments for insert to authenticated
+with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_sacraments_admin_update_all on public.v17_person_sacraments for update to authenticated
+using (public.v17_is_admin()) with check (public.v17_is_admin() and updated_by=(select auth.uid()));
 
 create policy v17_families_read_scope on public.v17_families for select to authenticated
 using (public.v17_is_admin() or public.v17_can_manage_community(community_id));
@@ -296,6 +313,31 @@ using (public.v17_is_admin()) with check (public.v17_is_admin());
 
 create policy v17_records_audit_read_admin on public.v17_records_audit for select to authenticated
 using (public.v17_is_admin());
+
+create or replace function public.v17_person_history(p_person uuid)
+returns table(action text, actor_id uuid, created_at timestamptz)
+language plpgsql
+stable
+security definer
+set search_path=''
+as $
+declare v_community uuid;
+begin
+  if auth.uid() is null then raise exception 'V17 authenticated actor required' using errcode='42501'; end if;
+  select p.community_id into v_community from public.v17_people p where p.id=p_person;
+  if v_community is null then raise exception 'V17 person not found' using errcode='P0002'; end if;
+  if not (public.v17_can_manage_community(v_community) or public.v17_is_admin()) then
+    raise exception 'V17 access denied' using errcode='42501';
+  end if;
+  return query
+    select a.action,a.actor_id,a.created_at
+    from public.v17_records_audit a
+    where a.entity_type='v17_people' and a.entity_id=p_person
+    order by a.created_at desc limit 200;
+end;
+$;
+revoke all on function public.v17_person_history(uuid) from public,anon;
+grant execute on function public.v17_person_history(uuid) to authenticated;
 
 revoke all on public.v17_families,public.v17_family_members,public.v17_activities,
   public.v17_offerings,public.v17_secretariat_records,public.v17_archive_documents,
