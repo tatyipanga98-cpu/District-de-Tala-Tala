@@ -2,6 +2,9 @@
 -- Chaque cas affiche PASS ou FAIL. Comptes : 11… = RC-A (Makambo 1), 22… = RC-B (Temps),
 -- 33… = sans rôle, 44… = administrateur technique, 55… = demandeur futur.
 \set ON_ERROR_STOP 0
+select set_config('test.c_makambo_1',(select id::text from public.communities where slug='makambo-1'),false);
+select set_config('test.c_makambo_2',(select id::text from public.communities where slug='makambo-2'),false);
+select set_config('test.c_temps',(select id::text from public.communities where slug='temps'),false);
 set client_min_messages = notice;
 
 -- Administrateur technique (attribution hors application, en superutilisateur)
@@ -38,7 +41,7 @@ end $$;
 -- ---- Demandeur sans rôle ----
 select pg_temp.as_user('55555555-5555-5555-5555-555555555555');
 select pg_temp.expect_error(
-  $q$insert into public.v17_role_requests (user_id, requested_role, community_id) values ('55555555-5555-5555-5555-555555555555','community_registrar',(select id from public.communities where slug='makambo-2'))$q$,
+  $q$insert into public.v17_role_requests (user_id, requested_role, community_id) values ('55555555-5555-5555-5555-555555555555','community_registrar',current_setting('test.c_makambo_2')::uuid)$q$,
   '00000', 'D1 demande valide : RC Makambo 2 (doit réussir)');
 select pg_temp.expect_error(
   $q$insert into public.v17_role_requests (user_id, requested_role, community_id, status) values ('55555555-5555-5555-5555-555555555555','district_reader',null,'approved')$q$,
@@ -53,7 +56,7 @@ select pg_temp.expect_error(
   $q$insert into public.v17_role_requests (user_id, requested_role, community_id) values ('55555555-5555-5555-5555-555555555555','community_registrar',null)$q$,
   '23514', 'D5 RC sans communauté refusé (contrainte)');
 select pg_temp.expect_error(
-  $q$insert into public.v17_role_requests (user_id, requested_role, community_id) values ('55555555-5555-5555-5555-555555555555','community_registrar',(select id from public.communities where slug='makambo-2'))$q$,
+  $q$insert into public.v17_role_requests (user_id, requested_role, community_id) values ('55555555-5555-5555-5555-555555555555','community_registrar',current_setting('test.c_makambo_2')::uuid)$q$,
   '23505', 'D6 doublon de demande en attente refusé');
 select pg_temp.expect_rows('select id from public.v17_role_requests', 1, 'D7 demandeur ne voit que ses demandes');
 select pg_temp.expect_error('select public.v17_decide_role_request((select id from public.v17_role_requests limit 1),''approved'')', '42501', 'D8 demandeur ne peut pas valider');

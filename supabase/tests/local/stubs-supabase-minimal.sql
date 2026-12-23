@@ -9,6 +9,7 @@ insert into public.communities (slug, name) values
  ('makambo-1','Makambo 1'),('makambo-2','Makambo 2'),('regne','Règne'),('revelation','Révélation'),
  ('source-de-vie','Source de vie'),('tala-tala-1','Tala-Tala 1'),('tala-tala-2','Tala-Tala 2'),('temps','Temps');
 grant usage on schema public to anon, authenticated;
+alter table public.communities enable row level security; -- aligné sur la production (aucune politique)
 grant select on public.communities to anon, authenticated;
 insert into auth.users (id,email) values
  ('11111111-1111-1111-1111-111111111111','rc-a@test.invalid'),
