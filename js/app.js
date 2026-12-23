@@ -114,7 +114,7 @@
     items.push(["workspace", "Gestion"]);
     return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(function (it) {
       var active = state.screen === it[0] || (state.screen === "detail" && it[0] === "reports");
-      return it[0] === "workspace" ? h("a", { href: "V17/prototype/workspace.html", class: "workspace-link" }, navIcon(it[0]), h("span", { text: it[1] })) : h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
+      return h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { if (it[0] === "workspace") { window.location.href = "V17/prototype/workspace.html"; return; } go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
     }));
   }
   /* Date et heure en temps réel (horloge de l'appareil, fonctionne hors connexion). */
