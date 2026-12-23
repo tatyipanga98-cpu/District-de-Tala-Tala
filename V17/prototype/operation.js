@@ -8,17 +8,16 @@
   const sessionKey = "tt_v17_session";
   const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   function message(id, text, error=false) { const node=$(id); node.textContent=text; node.classList.toggle("error",error); }
-  async function request(path, options={}) {
+  async function request(path, options={}, withSession=true) {
     if (!base || !key) throw new Error("Configuration Supabase publique absente.");
     const headers = new Headers(options.headers || {});
     headers.set("apikey", key);
-    if (state.token) headers.set("Authorization", "Bearer "+state.token);
+    if (withSession && state.token) headers.set("Authorization", "Bearer "+state.token);
     if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type","application/json");
     const response = await fetch(base+path,{...options,headers,cache:"no-store"});
     const raw = await response.text(); let data=null;
     try { data=raw ? JSON.parse(raw) : null; } catch { data=raw; }
     if (!response.ok) {
-      if (response.status===401) signOut(false);
       throw new Error(data?.msg || data?.message || data?.error_description || data?.details || "Opération refusée ("+response.status+").");
     }
     return data;
@@ -28,11 +27,11 @@
     if (!data?.access_token || !data?.user?.id) throw new Error("Réponse d’authentification incomplète.");
     state.token=data.access_token; state.refresh=data.refresh_token; state.user=data.user;
     sessionStorage.setItem(sessionKey,JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,user:data.user}));
-    await resolveAccess();
+    try { await resolveAccess(); } catch (error) { signOut(); throw error; }
   }
   async function refreshSession() {
     if (!state.refresh) return;
-    const data=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:state.refresh})});
+    const data=await request("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:state.refresh})},false);
     state.token=data.access_token; state.refresh=data.refresh_token; state.user=data.user;
     sessionStorage.setItem(sessionKey,JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,user:data.user}));
   }
@@ -116,5 +115,5 @@
   $("closeEditor").addEventListener("click",()=>$("personForm").hidden=true);
   $("personForm").addEventListener("submit",savePerson);$("archivePerson").addEventListener("click",archivePerson);
   $("searchPeople").addEventListener("input",renderPeople);
-  (async()=>{try{const saved=sessionStorage.getItem(sessionKey);if(saved){const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;try{await resolveAccess();}catch(e){await refreshSession();await resolveAccess();}}}catch(e){signOut();message("loginMessage","Session expirée ou accès non disponible. Connectez-vous à nouveau.",true);}})();
+  (async()=>{const saved=sessionStorage.getItem(sessionKey);if(!saved)return;try{const s=JSON.parse(saved);state.token=s.access_token;state.refresh=s.refresh_token;state.user=s.user;try{await resolveAccess();}catch(firstError){if(!state.refresh)throw firstError;await refreshSession();await resolveAccess();}}catch(e){signOut();message("loginMessage",e.message||"Session expirée ou accès non disponible. Connectez-vous à nouveau.",true);}})();
 })();
