@@ -676,4 +676,130 @@ begin
 end $$;
 
 
+
+-- Commission membership, annual programmes and activity tracking.
+create table public.v17_commission_members (
+  id uuid primary key default gen_random_uuid(),
+  commission_id uuid not null references public.v17_commissions(id) on delete restrict,
+  user_id uuid not null references auth.users(id) on delete restrict,
+  member_function text not null check (member_function in ('responsable','membre')),
+  active boolean not null default true,
+  valid_from timestamptz not null default now(),
+  valid_until timestamptz,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  check (valid_until is null or valid_until>valid_from)
+);
+create unique index v17_commission_members_active_unique
+  on public.v17_commission_members(commission_id,user_id)
+  where active=true;
+
+create table public.v17_commission_programs (
+  id uuid primary key default gen_random_uuid(),
+  commission_id uuid not null references public.v17_commissions(id) on delete restrict,
+  title text not null check (length(trim(title)) between 3 and 180),
+  description text,
+  start_date date,
+  end_date date,
+  status text not null default 'draft' check (status in ('draft','planned','in_progress','completed','cancelled')),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  updated_by uuid references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (end_date is null or start_date is null or end_date>=start_date)
+);
+create index v17_commission_programs_idx on public.v17_commission_programs(commission_id,start_date desc);
+
+create table public.v17_commission_activities (
+  id uuid primary key default gen_random_uuid(),
+  commission_id uuid not null references public.v17_commissions(id) on delete restrict,
+  program_id uuid references public.v17_commission_programs(id) on delete restrict,
+  title text not null check (length(trim(title)) between 3 and 180),
+  activity_date date not null,
+  location text,
+  description text,
+  status text not null default 'planned' check (status in ('planned','completed','cancelled')),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  updated_by uuid references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index v17_commission_activities_idx on public.v17_commission_activities(commission_id,activity_date desc);
+
+create or replace function public.v17_can_manage_commission(p_commission uuid)
+returns boolean language sql stable set search_path=''
+as $commission_access$
+  select public.v17_is_admin()
+    or exists(
+      select 1 from public.v17_commission_assignments a
+      where a.commission_id=p_commission and a.user_id=(select auth.uid())
+        and a.active and a.valid_from<=now()
+        and (a.valid_until is null or a.valid_until>now())
+    )
+    or exists(
+      select 1 from public.v17_organization_assignments o
+      where o.commission_id=p_commission and o.user_id=(select auth.uid())
+        and o.function_code='commission_responsible' and o.active
+        and o.valid_from<=now() and (o.valid_until is null or o.valid_until>now())
+    );
+$commission_access$;
+revoke all on function public.v17_can_manage_commission(uuid) from public,anon;
+grant execute on function public.v17_can_manage_commission(uuid) to authenticated;
+
+alter table public.v17_commission_members enable row level security;
+alter table public.v17_commission_members force row level security;
+alter table public.v17_commission_programs enable row level security;
+alter table public.v17_commission_programs force row level security;
+alter table public.v17_commission_activities enable row level security;
+alter table public.v17_commission_activities force row level security;
+
+create policy v17_commission_members_read_scope on public.v17_commission_members
+for select to authenticated using (
+  public.v17_is_admin() or public.v17_is_district_authority()
+  or public.v17_can_manage_commission(commission_id)
+);
+create policy v17_commission_members_insert_admin on public.v17_commission_members
+for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_commission_members_update_admin on public.v17_commission_members
+for update to authenticated using (public.v17_is_admin()) with check (public.v17_is_admin());
+
+create policy v17_commission_programs_read_scope on public.v17_commission_programs
+for select to authenticated using (
+  public.v17_is_admin() or public.v17_is_district_authority()
+  or public.v17_can_manage_commission(commission_id)
+);
+create policy v17_commission_programs_insert_scope on public.v17_commission_programs
+for insert to authenticated with check (created_by=(select auth.uid()) and public.v17_can_manage_commission(commission_id));
+create policy v17_commission_programs_update_scope on public.v17_commission_programs
+for update to authenticated using (public.v17_can_manage_commission(commission_id))
+with check (updated_by=(select auth.uid()) and public.v17_can_manage_commission(commission_id));
+
+create policy v17_commission_activities_read_scope on public.v17_commission_activities
+for select to authenticated using (
+  public.v17_is_admin() or public.v17_is_district_authority()
+  or public.v17_can_manage_commission(commission_id)
+);
+create policy v17_commission_activities_insert_scope on public.v17_commission_activities
+for insert to authenticated with check (created_by=(select auth.uid()) and public.v17_can_manage_commission(commission_id));
+create policy v17_commission_activities_update_scope on public.v17_commission_activities
+for update to authenticated using (public.v17_can_manage_commission(commission_id))
+with check (updated_by=(select auth.uid()) and public.v17_can_manage_commission(commission_id));
+
+create trigger v17_commission_members_audit after insert or update on public.v17_commission_members
+for each row execute function public.v17_audit_operational_record();
+create trigger v17_commission_programs_stamp before insert or update on public.v17_commission_programs
+for each row execute function public.v17_stamp_actor();
+create trigger v17_commission_programs_audit after insert or update on public.v17_commission_programs
+for each row execute function public.v17_audit_operational_record();
+create trigger v17_commission_activities_stamp before insert or update on public.v17_commission_activities
+for each row execute function public.v17_stamp_actor();
+create trigger v17_commission_activities_audit after insert or update on public.v17_commission_activities
+for each row execute function public.v17_audit_operational_record();
+
+grant select,insert,update on public.v17_commission_members,
+  public.v17_commission_programs,public.v17_commission_activities to authenticated;
+grant all on public.v17_commission_members,
+  public.v17_commission_programs,public.v17_commission_activities to service_role;
+
+
 commit;
