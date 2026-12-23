@@ -785,6 +785,26 @@ create policy v17_commission_activities_update_scope on public.v17_commission_ac
 for update to authenticated using (public.v17_can_manage_commission(commission_id))
 with check (updated_by=(select auth.uid()) and public.v17_can_manage_commission(commission_id));
 
+create or replace function public.v17_guard_commission_activity_program()
+returns trigger language plpgsql set search_path=''
+as $program_scope$
+declare v_commission uuid;
+begin
+  if new.program_id is not null then
+    select p.commission_id into v_commission
+    from public.v17_commission_programs p where p.id=new.program_id;
+    if v_commission is null or v_commission is distinct from new.commission_id then
+      raise exception 'V17 activity programme must belong to the same commission' using errcode='23514';
+    end if;
+  end if;
+  return new;
+end;
+$program_scope$;
+revoke all on function public.v17_guard_commission_activity_program() from public,anon,authenticated;
+create trigger v17_commission_activity_program_guard
+before insert or update on public.v17_commission_activities
+for each row execute function public.v17_guard_commission_activity_program();
+
 create trigger v17_commission_members_audit after insert or update on public.v17_commission_members
 for each row execute function public.v17_audit_operational_record();
 create trigger v17_commission_programs_stamp before insert or update on public.v17_commission_programs
