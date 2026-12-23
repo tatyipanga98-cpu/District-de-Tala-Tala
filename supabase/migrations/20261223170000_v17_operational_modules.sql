@@ -453,4 +453,146 @@ drop trigger if exists v17_person_sacraments_audit on public.v17_person_sacramen
 create trigger v17_person_sacraments_audit after insert or update on public.v17_person_sacraments
 for each row execute function public.v17_audit_operational_record();
 
+
+-- Organizational appointments are deliberately separate from technical permissions.
+create table public.v17_organization_assignments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete restrict,
+  function_code text not null check (function_code in ('RD','SRD','CO','RC','commission_responsible')),
+  community_id uuid references public.communities(id) on delete restrict,
+  commission_id uuid references public.v17_commissions(id) on delete restrict,
+  active boolean not null default true,
+  valid_from timestamptz not null default now(),
+  valid_until timestamptz,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  check (valid_until is null or valid_until>valid_from),
+  check (
+    (function_code='RC' and community_id is not null and commission_id is null)
+    or (function_code='commission_responsible' and community_id is null and commission_id is not null)
+    or (function_code in ('RD','SRD','CO') and community_id is null and commission_id is null)
+  )
+);
+create unique index v17_org_district_function_active_idx
+  on public.v17_organization_assignments(function_code)
+  where active=true and function_code in ('RD','SRD','CO');
+create unique index v17_org_rc_community_active_idx
+  on public.v17_organization_assignments(community_id)
+  where active=true and function_code='RC';
+create unique index v17_org_commission_lead_active_idx
+  on public.v17_organization_assignments(commission_id)
+  where active=true and function_code='commission_responsible';
+create index v17_org_user_active_idx
+  on public.v17_organization_assignments(user_id,function_code)
+  where active=true;
+
+alter table public.v17_organization_assignments enable row level security;
+alter table public.v17_organization_assignments force row level security;
+create policy v17_org_assignments_read_self on public.v17_organization_assignments
+for select to authenticated using (user_id=(select auth.uid()) or public.v17_is_admin());
+create policy v17_org_assignments_insert_admin on public.v17_organization_assignments
+for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_org_assignments_update_admin on public.v17_organization_assignments
+for update to authenticated using (public.v17_is_admin()) with check (public.v17_is_admin());
+
+create or replace function public.v17_is_district_authority()
+returns boolean
+language sql stable
+set search_path=''
+as $authority$
+  select exists(
+    select 1 from public.v17_organization_assignments a
+    where a.user_id=(select auth.uid())
+      and a.function_code in ('RD','SRD','CO')
+      and a.active and a.valid_from<=now()
+      and (a.valid_until is null or a.valid_until>now())
+  );
+$authority$;
+revoke all on function public.v17_is_district_authority() from public,anon;
+grant execute on function public.v17_is_district_authority() to authenticated;
+
+create trigger v17_organization_assignments_audit
+after insert or update on public.v17_organization_assignments
+for each row execute function public.v17_audit_operational_record();
+
+drop policy if exists v17_commissions_read_district on public.v17_commissions;
+create policy v17_commissions_read_district on public.v17_commissions
+for select to authenticated using (public.v17_is_district_reader() or public.v17_is_district_authority());
+
+drop policy if exists v17_commission_reports_read_district_authorities on public.v17_commission_reports;
+create policy v17_commission_reports_read_district_authorities on public.v17_commission_reports
+for select to authenticated
+using (public.v17_is_admin() or ((public.v17_is_district_reader() or public.v17_is_district_authority()) and status in ('submitted','returned','validated')));
+
+drop policy if exists v17_commission_reports_review_district on public.v17_commission_reports;
+create policy v17_commission_reports_review_district on public.v17_commission_reports
+for update to authenticated
+using (public.v17_is_admin() or ((public.v17_is_district_reader() or public.v17_is_district_authority()) and status='submitted'))
+with check (public.v17_is_admin() or ((public.v17_is_district_reader() or public.v17_is_district_authority()) and status in ('returned','validated')));
+
+drop policy if exists v17_activities_read_scope on public.v17_activities;
+create policy v17_activities_read_scope on public.v17_activities for select to authenticated
+using (public.v17_is_admin() or public.v17_is_district_reader() or public.v17_is_district_authority()
+  or (community_id is not null and public.v17_can_manage_community(community_id)));
+
+drop policy if exists v17_offerings_read_scope on public.v17_offerings;
+create policy v17_offerings_read_scope on public.v17_offerings for select to authenticated
+using (public.v17_is_admin() or public.v17_is_district_reader() or public.v17_is_district_authority()
+  or public.v17_can_manage_community(community_id));
+
+drop policy if exists v17_secretariat_read_admin on public.v17_secretariat_records;
+create policy v17_secretariat_read_authorities on public.v17_secretariat_records
+for select to authenticated using (public.v17_is_admin() or public.v17_is_district_authority());
+drop policy if exists v17_secretariat_insert_admin on public.v17_secretariat_records;
+create policy v17_secretariat_insert_authorities on public.v17_secretariat_records
+for insert to authenticated with check ((public.v17_is_admin() or public.v17_is_district_authority()) and created_by=(select auth.uid()));
+drop policy if exists v17_secretariat_update_admin on public.v17_secretariat_records;
+create policy v17_secretariat_update_authorities on public.v17_secretariat_records
+for update to authenticated using (public.v17_is_admin() or public.v17_is_district_authority())
+with check (public.v17_is_admin() or public.v17_is_district_authority());
+
+drop policy if exists v17_archive_read_scope on public.v17_archive_documents;
+create policy v17_archive_read_scope on public.v17_archive_documents for select to authenticated
+using (public.v17_is_admin()
+  or (visibility='district' and (public.v17_is_district_reader() or public.v17_is_district_authority()))
+  or (visibility='community' and community_id is not null and public.v17_can_manage_community(community_id)));
+
+create or replace function public.v17_district_stats()
+returns table(
+  community_id uuid,community_name text,active_count bigint,
+  draft_count bigint,archived_count bigint,baptised_count bigint
+)
+language plpgsql stable security definer set search_path=''
+as $stats$
+begin
+  if auth.uid() is null then raise exception 'V17 authenticated actor required' using errcode='42501'; end if;
+  if not (public.v17_is_admin() or public.v17_is_district_reader() or public.v17_is_district_authority()) then
+    raise exception 'V17 district authority required' using errcode='42501';
+  end if;
+  return query
+    select c.id,c.name,
+      count(p.id) filter(where p.record_status='active'),
+      count(p.id) filter(where p.record_status='draft'),
+      count(p.id) filter(where p.record_status='archived'),
+      count(p.id) filter(where exists(
+        select 1 from public.v17_person_sacraments s
+        where s.person_id=p.id and s.sacrament='saint_bapteme_eau'
+      ))
+    from public.communities c
+    left join public.v17_people p on p.community_id=c.id
+    group by c.id,c.name order by c.name;
+end;
+$stats$;
+revoke all on function public.v17_district_stats() from public,anon;
+grant execute on function public.v17_district_stats() to authenticated;
+
+do $$
+begin
+  if to_regclass('storage.objects') is not null then
+    execute 'drop policy if exists v17_archive_objects_read on storage.objects';
+    execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and (public.v17_is_district_reader() or public.v17_is_district_authority())) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
+  end if;
+end $$;
+
+
 commit;
