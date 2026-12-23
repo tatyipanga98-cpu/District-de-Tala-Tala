@@ -2,6 +2,15 @@
 -- Additive only. No V16/EG2026 tables or policies are modified.
 begin;
 
+-- Every commission report is formally addressed to the district authorities.
+alter table public.v17_commission_reports
+  add column if not exists recipient_codes text[] not null default array['RD','SRD','C.O']::text[];
+alter table public.v17_commission_reports
+  drop constraint if exists v17_commission_reports_recipient_codes_check;
+alter table public.v17_commission_reports
+  add constraint v17_commission_reports_recipient_codes_check
+  check (recipient_codes <@ array['RD','SRD','C.O']::text[] and cardinality(recipient_codes)=3);
+
 create or replace function public.v17_is_district_reader()
 returns boolean
 language sql stable
@@ -17,6 +26,10 @@ as $$
 $$;
 revoke all on function public.v17_is_district_reader() from public, anon;
 grant execute on function public.v17_is_district_reader() to authenticated;
+
+create policy v17_commission_reports_read_district_authorities
+  on public.v17_commission_reports for select to authenticated
+  using (public.v17_is_admin() or (public.v17_is_district_reader() and status in ('submitted','returned','validated')));
 
 create table public.v17_families (
   id uuid primary key default gen_random_uuid(),
