@@ -1,46 +1,56 @@
-# Prototype d’interface V17 — District de Tala-Tala
+# V17 — Prototype et écrans opérationnels partiels
 
-Ce dossier contient une première maquette navigable de V17. Il est volontairement isolé des fichiers V16 à la racine du dépôt.
+Ce dossier est une livraison de transition isolée de V16. Il ne constitue pas encore une application complète prête pour la production.
 
-## Lancer la maquette
+## Écrans présents
 
-Aucun paquet, compilation ou variable d’environnement n’est requis.
+| Fichier | État constaté dans le code | Limite |
+|---|---|---|
+| `index.html` / `app.js` | Prototype visuel navigable : accueil, communautés, fidèles, familles, activités, offrandes, commissions | Les chiffres et cartes sont des données de démonstration. Aucun module métier n'est relié à Supabase depuis cet écran. |
+| `admin.html` / `admin.js` | Console d'accès connectée à Auth et à l'Edge Function `v17-provision-role` | À tester avec des comptes réels et à rapprocher de la matrice des rôles. Les permissions techniques ne sont pas des nominations organisationnelles. |
+| `annuaire.html` / `operation.js` | Connexion, lecture, création, modification et archivage logique de fiches dans `v17_people`, filtrées par communauté | Dépend de la présence réelle des tables, colonnes et politiques RLS. Les tests d'isolation avec plusieurs comptes ne sont pas encore documentés comme réussis. |
+| `commission.html` / `commission.js` | Lecture des commissions et rapports, création de brouillons et soumission | Le périmètre des rapports dépend entièrement de RLS. Les destinataires, accusés de réception et cycle de validation ne sont pas encore démontrés dans l'interface. |
+| `connexion.html` | Écran de connexion de présentation | Ne crée pas de session et n'est pas un parcours d'authentification. |
 
-- Ouvrir `index.html` dans un navigateur récent.
-- Pour un aperçu local plus fiable, lancer un serveur statique depuis ce dossier, par exemple : `python -m http.server 8000`, puis ouvrir `http://localhost:8000`.
+## Démarrer l'aperçu statique
 
-## Contenu livré
+Depuis ce dossier :
 
-- Tableau de bord responsive.
-- Navigation entre les espaces : communautés, fidèles, familles, activités, offrandes et commissions.
-- Écrans dédiés à chacun de ces modules, avec une présentation éditoriale et des repères fonctionnels propres.\n- Écran de connexion premium à l’état de maquette uniquement : aucun identifiant n’est accepté et aucune session n’est créée.
-- Illustrations vectorielles originales intégrées au dépôt : architecture du district et visuel dédié à chacun des six modules.
-- Aucun recours à des images distantes ni à des URL temporaires pour l’affichage du prototype.
-- Navigation par hash et adaptation des modules aux petits écrans.
-- Présentation des huit communautés connues du district.
-- États de démonstration et interactions locales (menu mobile, navigation, notifications).
-- Accessibilité de base : libellés de navigation, état actif, notification annoncée, fermeture du menu par Échap et prise en compte de la réduction des animations.
+```bash
+python -m http.server 8000
+```
 
-## Limites et sécurité
+Ouvrir ensuite `http://localhost:8000`.
 
-- Toutes les valeurs chiffrées sont fictives et ne décrivent pas les effectifs réels.
-- Aucun appel à Supabase, aucune authentification, aucun stockage local et aucune donnée personnelle.
-- Les espaces autres que le tableau de bord sont des écrans de démonstration : ils ne prétendent pas être des modules métier opérationnels.
-- Ne pas ajouter de vraies données dans cette maquette.
-- Ne pas configurer ce dossier comme racine de déploiement. Le prototype ne doit pas remplacer V16 ni être publié en production.
-- La connexion backend attend la validation de l'isolation des environnements, des rôles et des politiques RLS.
+La page d'accueil statique peut être consultée sans configuration. Les pages connectées nécessitent une configuration publique Supabase valide dans le fichier de configuration à la racine et un schéma V17 compatible.
+
+## Sécurité et données
+
+- Ne jamais placer une clé `service_role`, un secret ou un jeton d'administration dans le navigateur.
+- La clé Supabase publique/anon n'est pas un mécanisme d'autorisation : RLS et les contrôles côté serveur doivent faire respecter chaque droit.
+- Les fonctions sensibles doivent vérifier la session et le rôle en base, et journaliser les opérations.
+- Ne jamais assimiler un rôle technique à une nomination : RD, SRD, C.O, RC et responsables de commissions sont des fonctions organisationnelles distinctes.
+- Les rapports des commissions doivent être adressés directement aux autorités du district selon la règle métier confirmée.
+- Ne pas utiliser de données fictives dans un environnement présenté comme réel.
+- Ne pas ajouter de stockage de données pastorales ou familiales sensibles avant validation de la finalité, du modèle et des droits.
+- Ne jamais supprimer ou réinitialiser des tables existantes. Le projet Supabase est partagé avec EG2026 : toute migration doit être additive, ciblée V17 et précédée d'une vérification de compatibilité.
+
+## État fonctionnel à ne pas surévaluer
+
+Les pages connectées sont des intégrations partielles. Leur présence dans le dépôt ne prouve ni que les tables sont déployées dans le projet Supabase courant, ni que les politiques RLS ont été testées, ni que le parcours complet fonctionne en production.
+
+Les modules Familles, Activités, Offrandes, Secrétariat et Archives ne doivent pas être annoncés comme opérationnels sur la seule base des écrans de présentation de `index.html`.
+
+Avant toute mise en production, exécuter et consigner :
+1. vérification du schéma réel et de l'historique des migrations ;
+2. tests Auth avec chaque rôle ;
+3. tests RLS positifs et négatifs entre communautés et entre applications ;
+4. tests d'écriture, d'archivage et de journalisation ;
+5. tests de soumission et de lecture des rapports de commission ;
+6. vérifications mobile, accessibilité, liens et erreurs réseau ;
+7. validation de la sauvegarde et du retour arrière ;
+8. recette métier et accord explicite avant bascule.
 
 ## Direction d'interface
 
-Palette sobre bleu nuit / or, surfaces claires, typographie Manrope et DM Sans, densité modérée, cartes lisibles et adaptation mobile. Les contenus pastoraux ne figurent pas dans le tableau de bord général.
-
-## Authentification et accès
-
-L'écran [connexion.html](./connexion.html) est une maquette visuelle : ses champs et son bouton sont désactivés. Il ne vérifie aucun identifiant et ne crée aucune session.
-
-Avant toute connexion réelle, lire les documents de conception à la racine de `V17/` :
-- [Authentification et accès sécurisé](../AUTHENTIFICATION-ET-ACCES-SECURISE.md)
-- [Recette Auth et autorisations](../RECETTE-AUTHENTIFICATION-ET-AUTORISATIONS.md)
-- [Exemples RLS non exécutables](../EXEMPLES-RLS-NON-EXECUTABLE.sql)
-
-Aucun branchement Supabase, aucune migration et aucun accès à des dossiers réels ne sont inclus dans ce prototype.
+Palette bleu nuit / or, surfaces claires, typographies Manrope et DM Sans, densité modérée et adaptation mobile. V16 reste l'entrée de production tant que la recette V17 n'est pas validée.
