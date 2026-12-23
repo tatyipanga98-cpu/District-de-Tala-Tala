@@ -164,11 +164,12 @@ async function renderFamilies(){
  state.families=families;const p=panel("Dossiers familiaux","Chaque lien est déclaré et vérifié avant enregistrement.");
  const bar=node("div","toolbar");if(canAdmin()||canCommunity())bar.append(actionButton("＋ Nouveau dossier familial",()=>familyForm(people)));p.append(bar);
  p.append(table(["Dossier","Communauté","Membres","État",""],families.map(f=>[f.family_label,state.communities.find(c=>c.id===f.community_id)?.name||"—",members.filter(m=>m.family_id===f.id).length,f.status,""])));
- p.querySelectorAll("tbody tr").forEach((tr,i)=>tr.lastElementChild.replaceChildren(actionButton("Ajouter un membre",()=>addFamilyMember(families[i],people))));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const family=families[i],cell=tr.lastElementChild;cell.replaceChildren();if(canAdmin()||canCommunity()){cell.append(actionButton("Ajouter un membre",()=>addFamilyMember(family,people)));if(family.status==="active")cell.append(actionButton("Archiver",()=>archiveFamily(family),"action danger"));}});
  const mp=panel("Liens familiaux enregistrés","Les liens sont limités à une même communauté et conservés sans supposition.");
  mp.append(table(["Dossier","Fidèle","Lien déclaré","Note"],members.map(m=>[families.find(f=>f.id===m.family_id)?.family_label||"—",m.person?[m.person.last_name,m.person.first_name].join(" "):"—",m.relationship_code,m.relationship_note||"—"])));
  $("content").append(p,mp);
 }
+async function archiveFamily(family){if(!confirm("Archiver ce dossier familial sans supprimer les liens ni l’historique ?"))return;try{await api("/rest/v1/v17_families?id=eq."+family.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"archived"})});toast("Dossier familial archivé.");await renderFamilies();}catch(e){toast(e.message);}}
 async function familyForm(people){
  const p=panel("Nouveau dossier familial","Sélectionnez une communauté et associez uniquement des fidèles déjà enregistrés.");
  const form=document.createElement("form");form.className="form-grid";
@@ -238,9 +239,11 @@ async function renderSecretariat(){
  state.secretariat=await api("/rest/v1/v17_secretariat_records?select=id,direction,reference_number,correspondence_date,correspondent,subject,category,status&order=correspondence_date.desc");
  const p=panel("Registre des correspondances","Enregistrer les courriers reçus et expédiés, puis suivre leur traitement.");
  const bar=node("div","toolbar");bar.append(actionButton("＋ Enregistrer un courrier",()=>secretariatForm()));p.append(bar);
- p.append(table(["Date","Référence","Sens","Correspondant","Objet","Catégorie","État"],state.secretariat.map(x=>[x.correspondence_date,x.reference_number,x.direction==="incoming"?"Reçu":"Expédié",x.correspondent,x.subject,x.category,x.status])));
+ p.append(table(["Date","Référence","Sens","Correspondant","Objet","Catégorie","État",""],state.secretariat.map(x=>[x.correspondence_date,x.reference_number,x.direction==="incoming"?"Reçu":"Expédié",x.correspondent,x.subject,x.category,x.status,""])));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const item=state.secretariat[i],cell=tr.lastElementChild;cell.replaceChildren();if(item.status==="received")cell.append(actionButton("Prendre en charge",()=>updateSecretariat(item,"in_progress")));if(item.status==="in_progress")cell.append(actionButton("Marquer répondu",()=>updateSecretariat(item,"answered")));if(item.status==="answered")cell.append(actionButton("Clôturer",()=>updateSecretariat(item,"closed")));});
  $("content").append(p);
 }
+async function updateSecretariat(item,status){try{await api("/rest/v1/v17_secretariat_records?id=eq."+item.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status})});toast("Suivi du courrier mis à jour.");await renderSecretariat();}catch(e){toast(e.message);}}
 async function secretariatForm(){
  const p=panel("Nouvelle correspondance","Les dossiers du secrétariat sont réservés aux administrateurs techniques habilités.");
  const form=document.createElement("form");form.className="form-grid";
@@ -258,7 +261,7 @@ async function renderArchives(){
  const bar=node("div","toolbar");bar.append(node("span","sub",state.archives.length+" document(s) accessible(s)"));if(canAdmin()||canCommunity())bar.append(actionButton("＋ Déposer un document",()=>archiveForm()));p.append(bar);
  const rows=state.archives.map(x=>[x.title,x.category,state.communities.find(c=>c.id===x.community_id)?.name||"District",x.file_name,(x.byte_size/1024).toFixed(0)+" Ko",x.visibility==="district"?"District":"Communauté","Télécharger"]);
  p.append(table(["Titre","Catégorie","Périmètre","Fichier","Taille","Visibilité",""],rows));
- p.querySelectorAll("tbody tr").forEach((tr,i)=>tr.lastElementChild.replaceChildren(actionButton("Télécharger",()=>downloadArchive(state.archives[i]))));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const cell=tr.lastElementChild,doc=state.archives[i];cell.replaceChildren(actionButton("Télécharger",()=>downloadArchive(doc)));if(canAdmin())cell.append(actionButton("Archiver",async()=>{if(!confirm("Archiver ce document ? Le fichier reste conservé dans le stockage privé."))return;try{await api("/rest/v1/v17_archive_documents?id=eq."+doc.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({archived_at:new Date().toISOString()})});toast("Document archivé.");await renderArchives();}catch(e){toast(e.message);}},"action danger"));});
  $("content").append(p);
 }
 async function archiveForm(){
