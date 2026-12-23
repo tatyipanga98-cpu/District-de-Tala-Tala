@@ -102,6 +102,7 @@
     if(!payload.last_name||!payload.first_name){message("editorMessage","Le nom et le prénom sont obligatoires.",true);return;}
     try{
       if(state.editing){
+        payload.updated_by=state.user.id;
         await request("/rest/v1/v17_people?id=eq."+encodeURIComponent(state.editing)+"&community_id=eq."+encodeURIComponent(state.communityId),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify(payload)});
       }else{
         payload.community_id=state.communityId;payload.created_by=state.user.id;
@@ -112,7 +113,7 @@
   }
   async function archivePerson(){
     if(!state.editing||!confirm("Archiver cette fiche ? Elle ne sera plus affichée dans le répertoire actif."))return;
-    try{await request("/rest/v1/v17_people?id=eq."+encodeURIComponent(state.editing)+"&community_id=eq."+encodeURIComponent(state.communityId),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({record_status:"archived"})});$("personForm").hidden=true;await loadPeople();}
+    try{await request("/rest/v1/v17_people?id=eq."+encodeURIComponent(state.editing)+"&community_id=eq."+encodeURIComponent(state.communityId),{method:"PATCH",headers:{"Prefer":"return=minimal"},body:JSON.stringify({record_status:"archived",updated_by:state.user.id})});$("personForm").hidden=true;await loadPeople();}
     catch(e){message("editorMessage",e.message,true);}
   }
   $("loginForm").addEventListener("submit",async e=>{e.preventDefault();message("loginMessage","Vérification des accès…");try{await login($("email").value.trim(),$("password").value);}catch(err){message("loginMessage",err.message,true);}});
