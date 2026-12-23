@@ -18,8 +18,8 @@ self.addEventListener("fetch", function (e) {
   if (url.origin !== self.location.origin) return; // Supabase et autres : jamais interceptés
   if (req.mode === "navigate") {
     e.respondWith(fetch(req).then(function (r) {
-      var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put("./index.html", copy); }); return r;
-    }).catch(function () { return caches.match("./index.html"); }));
+      if (r && r.ok) { var copy = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, copy); }); } return r;
+    }).catch(function () { return caches.match(req).then(function (hit) { return hit || caches.match("./index.html"); }); }));
     return;
   }
   e.respondWith(caches.match(req).then(function (hit) {
