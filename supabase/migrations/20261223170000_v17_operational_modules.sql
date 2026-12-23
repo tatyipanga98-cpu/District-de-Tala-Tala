@@ -343,10 +343,17 @@ begin
     raise exception 'V17 access denied' using errcode='42501';
   end if;
   return query
-    select a.action,a.actor_id,a.created_at
-    from public.v17_records_audit a
-    where a.entity_type='v17_people' and a.entity_id=p_person
-    order by a.created_at desc limit 200;
+    select h.action,h.actor_id,h.created_at
+    from (
+      select a.action,a.actor_id,a.created_at
+      from public.v17_records_audit a
+      where a.entity_type='v17_people' and a.entity_id=p_person
+      union all
+      select l.action,l.actor_id,l.created_at
+      from public.v17_audit_log l
+      where l.target_id=p_person
+    ) h
+    order by h.created_at desc limit 200;
 end;
 $history$;
 revoke all on function public.v17_person_history(uuid) from public,anon;
