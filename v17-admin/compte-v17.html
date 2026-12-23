@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V17 · Mon compte et demande de rôle</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f5f2; color: #222; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 1.4rem; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  label { display: block; font-size: .9rem; margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 8px; font: inherit; border: 1px solid #bbb; border-radius: 6px; }
+  button { padding: 8px 14px; font: inherit; border-radius: 6px; border: 1px solid #555; background: #fff; cursor: pointer; margin: 12px 8px 0 0; }
+  button.primary { background: #1f4e79; color: #fff; border-color: #1f4e79; }
+  button:disabled { opacity: .5; cursor: default; }
+  .tabs button[aria-selected="true"] { background: #1f4e79; color: #fff; border-color: #1f4e79; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+  .msg { min-height: 1.2em; font-size: .9rem; margin-top: 8px; }
+  .err { color: #a11; } .ok { color: #17663a; }
+  .muted { color: #666; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mon compte · District de Tala-Tala (V17)</h1>
+
+  <section class="card" id="auth-card">
+    <div class="tabs">
+      <button type="button" id="tab-login" aria-selected="true">Se connecter</button>
+      <button type="button" id="tab-signup" aria-selected="false">Créer un compte</button>
+    </div>
+    <form id="auth-form">
+      <label for="email">Adresse e-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Mot de passe (8 caractères minimum)</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+      <button class="primary" type="submit" id="auth-submit">Se connecter</button>
+    </form>
+    <div class="msg" id="auth-msg"></div>
+  </section>
+
+  <section class="card" id="request-card" hidden>
+    <p class="muted" id="who"></p>
+    <h2 style="font-size:1.1rem;margin-top:0">Demander un rôle</h2>
+    <p class="muted">Votre demande sera examinée par un administrateur. Aucun droit n'est accordé avant validation.</p>
+    <form id="request-form">
+      <label for="role">Rôle demandé</label>
+      <select id="role">
+        <option value="community_registrar">Responsable de communauté</option>
+        <option value="commission_reporter">Responsable de commission</option>
+        <option value="district_reader">Lecture district</option>
+      </select>
+      <div id="community-block">
+        <label for="community">Communauté</label>
+        <select id="community"></select>
+      </div>
+      <label for="justification">Justification (facultative)</label>
+      <textarea id="justification" rows="3" maxlength="1000"></textarea>
+      <button class="primary" type="submit">Envoyer la demande</button>
+    </form>
+    <div class="msg" id="request-msg"></div>
+  </section>
+
+  <section class="card" id="mine-card" hidden>
+    <h2 style="font-size:1.1rem;margin-top:0">Mes demandes</h2>
+    <table>
+      <thead><tr><th>Rôle</th><th>Date</th><th>Statut</th></tr></thead>
+      <tbody id="mine-rows"></tbody>
+    </table>
+    <div class="msg" id="mine-msg"></div>
+    <button type="button" id="signout">Se déconnecter</button>
+  </section>
+</main>
+
+<script src="config-v17.js"></script>
+<script>
+(() => {
+  const cfg = window.V17_CONFIG;
+  const STORAGE_KEY = 'v17_session';
+  let session = null;
+  let mode = 'login';
+  const $ = (id) => document.getElementById(id);
+  const say = (id, text, cls) => { const el = $(id); el.textContent = text; el.className = 'msg ' + (cls || ''); };
+  const STATUS = { pending: 'En attente', approved: 'Validée', rejected: 'Refusée' };
+  const ROLE = { community_registrar: 'Responsable de communauté', commission_reporter: 'Responsable de commission', district_reader: 'Lecture district' };
+
+  function friendly(body) {
+    const m = (body && (body.msg || body.error_description || body.message)) || '';
+    if (/already registered|already exists|user_already_exists/i.test(m)) return 'Un compte existe déjà avec cette adresse. Connectez-vous.';
+    if (/invalid login|invalid_grant|invalid_credentials/i.test(m)) return 'Adresse ou mot de passe incorrect.';
+    if (/password.*(short|least|weak)/i.test(m)) return 'Le mot de passe est trop court ou trop faible.';
+    if (/duplicate key|23505/i.test(m)) return 'Vous avez déjà une demande en attente pour ce rôle et cette communauté.';
+    if (/violates row-level|42501|permission denied/i.test(m)) return 'Action refusée.';
+    if (/Failed to fetch|NetworkError/i.test(m)) return 'Connexion impossible. Vérifiez votre réseau.';
+    return m || 'Erreur inattendue.';
+  }
+
+  async function api(path, opts = {}) {
+    const headers = { apikey: cfg.SUPABASE_KEY, 'Content-Type': 'application/json', ...(opts.headers || {}) };
+    if (session) headers.Authorization = 'Bearer ' + session.access_token;
+    const res = await fetch(cfg.SUPABASE_URL + path, { ...opts, headers });
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : null;
+    if (!res.ok) throw body || { message: 'HTTP ' + res.status };
+    return body;
+  }
+
+  function setMode(next) {
+    mode = next;
+    const login = next === 'login';
+    $('tab-login').setAttribute('aria-selected', String(login));
+    $('tab-signup').setAttribute('aria-selected', String(!login));
+    $('auth-submit').textContent = login ? 'Se connecter' : 'Créer mon compte';
+    $('password').autocomplete = login ? 'current-password' : 'new-password';
+    say('auth-msg', '');
+  }
+
+  async function signUp(email, password) {
+    const r = await fetch(cfg.SUPABASE_URL + '/auth/v1/signup', {
+      method: 'POST', headers: { apikey: cfg.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const body = await r.json();
+    if (!r.ok) throw body;
+    return body;
+  }
+
+  async function signIn(email, password) {
+    const r = await fetch(cfg.SUPABASE_URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST', headers: { apikey: cfg.SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const body = await r.json();
+    if (!r.ok) throw body;
+    return body;
+  }
+
+  function saveSession(s) { session = s; try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, email: s.user && s.user.email, user_id: s.user && s.user.id })); } catch (_) {} }
+  function clearSession() { session = null; try { localStorage.removeItem(STORAGE_KEY); } catch (_) {} }
+
+  async function showLoggedIn() {
+    $('auth-card').hidden = true;
+    $('request-card').hidden = false;
+    $('mine-card').hidden = false;
+    $('who').textContent = 'Connecté : ' + (session.user && session.user.email || '');
+    await loadCommunities();
+    await loadMine();
+  }
+
+  function updateCommunityBlock() { $('community-block').hidden = $('role').value !== 'community_registrar'; }
+
+  async function loadCommunities() {
+    try {
+      const rows = await api('/rest/v1/communities?select=id,name&order=name.asc');
+      const sel = $('community');
+      sel.textContent = '';
+      for (const c of rows) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; sel.appendChild(o); }
+    } catch (e) { say('request-msg', friendly(e), 'err'); }
+    updateCommunityBlock();
+  }
+
+  async function loadMine() {
+    say('mine-msg', 'Chargement…');
+    try {
+      const rows = await api('/rest/v1/v17_role_requests?select=requested_role,requested_at,status&order=requested_at.desc');
+      const tbody = $('mine-rows');
+      tbody.textContent = '';
+      if (rows.length === 0) { say('mine-msg', 'Aucune demande pour le moment.'); return; }
+      for (const r of rows) {
+        const tr = document.createElement('tr');
+        [ROLE[r.requested_role] || r.requested_role, new Date(r.requested_at).toLocaleString('fr-FR'), STATUS[r.status] || r.status]
+          .forEach((t) => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+        tbody.appendChild(tr);
+      }
+      say('mine-msg', '');
+    } catch (e) { say('mine-msg', friendly(e), 'err'); }
+  }
+
+  $('tab-login').addEventListener('click', () => setMode('login'));
+  $('tab-signup').addEventListener('click', () => setMode('signup'));
+
+  $('auth-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const email = $('email').value.trim(), password = $('password').value;
+    $('auth-submit').disabled = true;
+    try {
+      if (mode === 'signup') {
+        const created = await signUp(email, password);
+        if (created.access_token) { saveSession(created); await showLoggedIn(); return; }
+        say('auth-msg', 'Compte créé. Si une confirmation par e-mail est demandée, validez-la, puis connectez-vous.', 'ok');
+        setMode('login');
+      } else {
+        saveSession(await signIn(email, password));
+        await showLoggedIn();
+      }
+    } catch (e) { say('auth-msg', friendly(e), 'err'); }
+    finally { $('auth-submit').disabled = false; }
+  });
+
+  $('role').addEventListener('change', updateCommunityBlock);
+
+  $('request-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const role = $('role').value;
+    const body = { user_id: session.user.id, requested_role: role, justification: $('justification').value.trim() || null };
+    if (role === 'community_registrar') body.community_id = $('community').value;
+    try {
+      await api('/rest/v1/v17_role_requests', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(body) });
+      say('request-msg', 'Demande envoyée. Elle sera examinée par un administrateur.', 'ok');
+      $('justification').value = '';
+      await loadMine();
+    } catch (e) { say('request-msg', friendly(e), 'err'); }
+  });
+
+  $('signout').addEventListener('click', () => { clearSession(); location.reload(); });
+
+  // Reprise de session existante (jeton déjà présent dans ce navigateur)
+  (async () => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      session = { access_token: saved.access_token, refresh_token: saved.refresh_token, user: { id: saved.user_id, email: saved.email } };
+      await api('/auth/v1/user');
+      await showLoggedIn();
+    } catch (_) { clearSession(); }
+  })();
+})();
+</script>
+</body>
+</html>
