@@ -14,7 +14,8 @@ Aucun paquet, compilation ou variable d’environnement n’est requis.
 - Tableau de bord responsive.
 - Navigation entre les espaces : communautés, fidèles, familles, activités, offrandes et commissions.
 - Écrans dédiés à chacun de ces modules, avec une présentation éditoriale et des repères fonctionnels propres.
-- Illustrations géométriques vectorielles en CSS, sans dépendance à des images distantes ou à des URL temporaires.
+- Illustrations vectorielles originales intégrées au dépôt : architecture du district et visuel dédié à chacun des six modules.
+- Aucun recours à des images distantes ni à des URL temporaires pour l’affichage du prototype.
 - Navigation par hash et adaptation des modules aux petits écrans.
 - Présentation des huit communautés connues du district.
 - États de démonstration et interactions locales (menu mobile, navigation, notifications).
