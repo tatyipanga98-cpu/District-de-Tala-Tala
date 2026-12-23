@@ -87,6 +87,7 @@ jobs:
           test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
           test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
           test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
+          test -f supabase/migrations/20261223160000_v17_audit_log_compatibility_bridge.sql
           grep -q "local/test database first" supabase/migrations/20261223000100_v17_shared_project_core.sql
           test -f V17/DECISION-COHABITATION-SUPABASE-FREE.md
           grep -q "aucune modification de la base active" V17/DECISION-COHABITATION-SUPABASE-FREE.md
@@ -145,6 +146,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223160000_v17_audit_log_compatibility_bridge.sql
 
       - name: Run multi-community RLS integration tests
         env:
