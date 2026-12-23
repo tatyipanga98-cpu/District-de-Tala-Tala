@@ -20,6 +20,7 @@ function check(label,ok,detail=''){console.log((ok?'OK   ':'ECHEC')+' '+label+(d
   if(path==='/rest/v1/v17_user_roles')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{role_code:'community_registrar',active:true,valid_from:'2026-01-01T00:00:00Z',valid_until:null}])});
   if(path==='/rest/v1/v17_community_assignments')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{community_id:COMMUNITY,assignment_code:'community_registrar',active:true,valid_from:'2026-01-01T00:00:00Z',valid_until:null}])});
   if(path==='/rest/v1/v17_commission_assignments')return route.fulfill({status:200,contentType:'application/json',body:'[]'});
+  if(path==='/rest/v1/v17_organization_assignments')return route.fulfill({status:200,contentType:'application/json',body:'[]'});
   if(path==='/rest/v1/rpc/v17_list_communities')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify([{id:COMMUNITY,name:'Source de vie'}])});
   if(path.startsWith('/rest/v1/v17_people')||path.startsWith('/rest/v1/v17_families')||path.startsWith('/rest/v1/v17_family_members')||path.startsWith('/rest/v1/v17_activities')||path.startsWith('/rest/v1/v17_offerings')||path.startsWith('/rest/v1/v17_archive_documents'))return route.fulfill({status:200,contentType:'application/json',body:'[]'});
   return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({message:'Route de test inconnue: '+path})});
