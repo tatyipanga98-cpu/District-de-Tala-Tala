@@ -15,7 +15,7 @@ select public.v17_apply_role_change(
   'district_reader',
   null
 );
-do $
+do $audit$
 begin
   if not exists (
     select 1 from public.v17_audit_log
@@ -26,7 +26,7 @@ begin
   ) then
     raise exception 'AUDIT-01 failed: role change did not populate compatible audit fields';
   end if;
-end $;
+end $audit$;
 
 insert into public.v17_user_roles (user_id, role_code, created_by) values
   ('10000000-0000-4000-8000-000000000001','community_registrar','10000000-0000-4000-8000-000000000001'),
