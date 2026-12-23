@@ -22,8 +22,8 @@ create table public.v17_commission_assignments (
   created_at timestamptz not null default now(),
   constraint v17_commission_assignment_validity check (valid_until is null or valid_until > valid_from)
 );
-create unique index v17_commission_assignment_one_active_idx
-  on public.v17_commission_assignments(commission_id,user_id) where active=true;
+create unique index v17_commission_assignment_unique_idx
+  on public.v17_commission_assignments(commission_id,user_id);
 create index v17_commission_assignment_user_idx
   on public.v17_commission_assignments(user_id,commission_id) where active=true;
 
