@@ -333,7 +333,7 @@ language plpgsql
 stable
 security definer
 set search_path=''
-as $
+as $history$
 declare v_community uuid;
 begin
   if auth.uid() is null then raise exception 'V17 authenticated actor required' using errcode='42501'; end if;
@@ -348,7 +348,7 @@ begin
     where a.entity_type='v17_people' and a.entity_id=p_person
     order by a.created_at desc limit 200;
 end;
-$;
+$history$;
 revoke all on function public.v17_person_history(uuid) from public,anon;
 grant execute on function public.v17_person_history(uuid) to authenticated;
 
@@ -370,34 +370,9 @@ begin
   if to_regclass('storage.buckets') is not null and to_regclass('storage.objects') is not null then
     execute 'insert into storage.buckets(id,name,public) values (''v17-archives'',''v17-archives'',false) on conflict (id) do update set public=false';
     execute 'drop policy if exists v17_archive_objects_read on storage.objects';
-    execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and public.v17_is_district_reader()) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    execute 'create policy v17_archive_objects_read on storage.objects for select to authenticated using (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1]=''district'' and public.v17_is_district_reader()) or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
     execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
-    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
-    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
-  end if;
-end $$;
-
-commit;
-' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
-    execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
-    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' and public.v17_can_manage_community(((storage.foldername(name))[1])::uuid)))';
-    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
-    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
-  end if;
-end $$;
-
-commit;
-' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
-    execute 'drop policy if exists v17_archive_objects_update on storage.objects';
-    execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
-  end if;
-end $$;
-
-commit;
-' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
-    execute 'drop policy if exists v17_archive_objects_insert on storage.objects';
-    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or ((storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' and public.v17_can_manage_community(((storage.foldername(name))[1])::uuid)))';
+    execute 'create policy v17_archive_objects_insert on storage.objects for insert to authenticated with check (bucket_id=''v17-archives'' and (public.v17_is_admin() or case when (storage.foldername(name))[1] ~* ''^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'' then public.v17_can_manage_community(((storage.foldername(name))[1])::uuid) else false end))';
     execute 'drop policy if exists v17_archive_objects_update on storage.objects';
     execute 'create policy v17_archive_objects_update on storage.objects for update to authenticated using (bucket_id=''v17-archives'' and public.v17_is_admin()) with check (bucket_id=''v17-archives'' and public.v17_is_admin())';
   end if;
