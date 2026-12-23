@@ -455,7 +455,7 @@
     $('person-form').reset();
     say('form-msg', '');
     $('person-form').dataset.id = id || '';
-    fillCommunitySelect('f-community', ctx.rc && !ctx.admin);
+    fillCommunitySelect('f-community', ctx.rc);
     $('f-community').disabled = !!id;
     $('form-title').textContent = id ? 'Modifier la fiche' : 'Nouvelle fiche';
     const sacBox = $('sacrament-fields');
