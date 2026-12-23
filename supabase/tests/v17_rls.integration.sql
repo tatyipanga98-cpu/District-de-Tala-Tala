@@ -5,7 +5,9 @@ begin;
 insert into auth.users (id) values
   ('10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002'),
-  ('10000000-0000-4000-8000-000000000003');
+  ('10000000-0000-4000-8000-000000000003'),
+  ('10000000-0000-4000-8000-000000000004'),
+  ('10000000-0000-4000-8000-000000000005');
 
 -- The role-provisioning RPC must write both audit schema variants.
 select public.v17_apply_role_change(
@@ -44,6 +46,12 @@ insert into public.v17_commission_assignments (commission_id,user_id,created_by)
   ('30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002');
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+insert into public.v17_organization_assignments(user_id,function_code,community_id,commission_id,created_by) values
+ ('10000000-0000-4000-8000-000000000004','RC','20000000-0000-4000-8000-000000000002',null,'10000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000004','commission_responsible',null,'30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001'),
+ ('10000000-0000-4000-8000-000000000005','RD',null,null,'10000000-0000-4000-8000-000000000001');
+insert into public.v17_commission_members(commission_id,user_id,member_function,created_by)
+values('30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000004','responsable','10000000-0000-4000-8000-000000000001');
 insert into public.v17_people (community_id, first_name, last_name, created_by)
 values ('20000000-0000-4000-8000-000000000001','Alice','Communauté A','10000000-0000-4000-8000-000000000001');
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
@@ -66,6 +74,12 @@ insert into public.v17_archive_documents(community_id,title,category,file_name,c
 values('20000000-0000-4000-8000-000000000001','Document communautaire','Correspondance','test.pdf','application/pdf',1200,
 '20000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000001/test.pdf','community',
 '10000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+insert into public.v17_commission_programs(commission_id,title,start_date,end_date,status,created_by)
+values('30000000-0000-4000-8000-000000000001','Programme annuel de musique','2027-01-01','2027-12-31','planned','10000000-0000-4000-8000-000000000004');
+insert into public.v17_commission_activities(commission_id,program_id,title,activity_date,created_by)
+select p.commission_id,p.id,'Répétition générale','2027-01-15','10000000-0000-4000-8000-000000000004'
+from public.v17_commission_programs p where p.title='Programme annuel de musique';
 
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
 insert into public.v17_activities(community_id,title,activity_type,activity_date,created_by)
@@ -172,6 +186,51 @@ begin
     raise exception 'RLS-22 failed: RC B offering scope';
   end if;
 end $$;
+
+-- RC assigned only through the organizational function has its community scope and commission.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000004',true);
+do $rc_org$
+begin
+  if (select count(*) from public.v17_people)<>1 or not exists(select 1 from public.v17_people where first_name='Benoît') then
+    raise exception 'ORG-01 failed: RC organizational assignment did not grant its community scope';
+  end if;
+  if (select count(*) from public.v17_commissions)<>1 then
+    raise exception 'ORG-02 failed: commission responsible cannot see its commission';
+  end if;
+  if (select count(*) from public.v17_commission_programs)<>1
+     or (select count(*) from public.v17_commission_activities)<>1 then
+    raise exception 'ORG-03 failed: commission responsible cannot access programmes and activities';
+  end if;
+  if (select count(*) from public.v17_commission_members)<>1 then
+    raise exception 'ORG-04 failed: commission responsible cannot see its members';
+  end if;
+end $rc_org$;
+
+-- RD has district authority access without being granted a technical role.
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000005',true);
+do $rd_authority$
+begin
+  if (select count(*) from public.v17_people)<>0 then
+    raise exception 'ORG-05 failed: RD must not get individual people records by default';
+  end if;
+  if (select count(*) from public.v17_district_stats())<>2 then
+    raise exception 'ORG-06 failed: RD cannot read district aggregates';
+  end if;
+  if (select count(*) from public.v17_commission_reports)<>1 then
+    raise exception 'ORG-07 failed: RD cannot receive commission reports';
+  end if;
+  if (select count(*) from public.v17_commissions)<>2 then
+    raise exception 'ORG-08 failed: RD cannot view commissions';
+  end if;
+  if (select count(*) from public.v17_secretariat_records)<>0 then
+    raise exception 'ORG-09 failed: secretariat initially empty';
+  end if;
+  insert into public.v17_secretariat_records(direction,reference_number,correspondence_date,correspondent,subject,category,created_by)
+  values('incoming','RD-TEST-001','2026-12-01','Correspondant test','Courrier destiné au district','Correspondance','10000000-0000-4000-8000-000000000005');
+  if (select count(*) from public.v17_secretariat_records)<>1 then
+    raise exception 'ORG-10 failed: RD cannot create secretariat record';
+  end if;
+end $rd_authority$;
 
 -- Authenticated user with no V17 mandate sees no people and cannot write.
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
