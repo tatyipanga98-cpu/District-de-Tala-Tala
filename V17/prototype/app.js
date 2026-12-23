@@ -83,7 +83,7 @@
   navItems.forEach(item => item.addEventListener("click",()=>{if(item.dataset.view)navigate(item.dataset.view);}));
   document.querySelectorAll("[data-community]").forEach(card=>card.addEventListener("click",()=>{navigate("communautes");notify("Aperçu de la communauté "+card.dataset.community+" — données fictives.");}));
   document.getElementById("dismissNotice").addEventListener("click",()=>{document.querySelector(".notice").hidden=true;});
-  document.getElementById("mobileMenu").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
-  document.addEventListener("keydown",event=>{if(event.key==="Escape")document.getElementById("sidebar").classList.remove("open");});
+  document.getElementById("mobileMenu").addEventListener("click",()=>{const sidebar=document.getElementById("sidebar");const opened=sidebar.classList.toggle("open");document.getElementById("mobileMenu").setAttribute("aria-expanded",String(opened));});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){document.getElementById("sidebar").classList.remove("open");document.getElementById("mobileMenu").setAttribute("aria-expanded","false");}});
   const initial = location.hash.slice(1); if(labels[initial] && initial!=="accueil") navigate(initial);
 })();
