@@ -18,7 +18,7 @@ function check(label, ok, detail='') {
   await context.route(SB + '/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname;
     const auth = req.headers()['authorization'] || '';
-    calls.push({path,method:req.method(),auth,body:req.postDataJSON?.()});
+    calls.push({path,search:url.search,method:req.method(),auth,body:req.postDataJSON?.()});
     if (path === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
       check('Connexion initiale sans ancien jeton Authorization', !auth);
       return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'access-1',refresh_token:'refresh-1',user:{id:USER,email:'registre@test.cd'}})});
@@ -48,7 +48,7 @@ function check(label, ok, detail='') {
   await page.waitForSelector('#directoryPanel:not([hidden])');
   await page.waitForSelector('.op-person');
   check('Renouvellement transparent après expiration du jeton',refreshed);
-  check('Accès limité à la communauté affectée',calls.some(c=>c.path.includes('community_id=eq.'+COMMUNITY)) && !calls.some(c=>c.path.includes('community_id=eq.'+OTHER)));
+  check('Accès limité à la communauté affectée',calls.some(c=>c.path==='/rest/v1/v17_people' && c.search.includes('community_id=eq.'+COMMUNITY)) && !calls.some(c=>c.search.includes('community_id=eq.'+OTHER)));
   check('Fiche existante affichée',await page.locator('.op-person strong').innerText()==='MUTOMBO Déborah');
   await page.locator('#addPerson').click();
   await page.fill('#lastName','KABONGO'); await page.fill('#firstName','Grâce');
