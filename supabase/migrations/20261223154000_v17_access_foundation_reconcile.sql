@@ -78,7 +78,7 @@ language plpgsql stable security definer set search_path=''
 as $$
 begin
   if auth.uid() is null then raise exception 'V17 authenticated actor required' using errcode='42501'; end if;
-  if not (public.v17_is_admin() or public.v17_is_district_reader()) then
+  if not (public.v17_is_admin() or exists(select 1 from public.v17_user_roles r where r.user_id=(select auth.uid()) and r.role_code='district_reader' and r.active and r.valid_from<=now() and (r.valid_until is null or r.valid_until>now()))) then
     raise exception 'V17 district reader required' using errcode='42501';
   end if;
   return query
