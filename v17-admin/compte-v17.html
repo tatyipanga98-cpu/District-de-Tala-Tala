@@ -41,6 +41,13 @@
     <div class="msg" id="auth-msg"></div>
   </section>
 
+  <section class="card" id="roles-card" hidden>
+    <h2 style="font-size:1.1rem;margin-top:0">Mes rôles actuels</h2>
+    <ul id="roles-list"></ul>
+    <p id="admin-link" hidden><a href="validation-roles.html">Ouvrir la validation des demandes de rôle</a></p>
+    <div class="msg" id="roles-msg"></div>
+  </section>
+
   <section class="card" id="request-card" hidden>
     <p class="muted" id="who"></p>
     <h2 style="font-size:1.1rem;margin-top:0">Demander un rôle</h2>
@@ -145,8 +152,26 @@
     $('request-card').hidden = false;
     $('mine-card').hidden = false;
     $('who').textContent = 'Connecté : ' + (session.user && session.user.email || '');
+    await loadRoles();
     await loadCommunities();
     await loadMine();
+  }
+
+  async function loadRoles() {
+    try {
+      const rows = await api('/rest/v1/v17_user_roles?select=role_code,valid_until&active=eq.true');
+      const list = $('roles-list');
+      list.textContent = '';
+      if (rows.length === 0) { say('roles-msg', 'Aucun rôle V17 pour le moment.'); }
+      for (const r of rows) {
+        const li = document.createElement('li');
+        li.textContent = (ROLE[r.role_code] || (r.role_code === 'technical_admin' ? 'Administrateur technique' : r.role_code))
+          + (r.valid_until ? ' (jusqu’au ' + new Date(r.valid_until).toLocaleDateString('fr-FR') + ')' : '');
+        list.appendChild(li);
+      }
+      $('admin-link').hidden = !rows.some((r) => r.role_code === 'technical_admin');
+      $('roles-card').hidden = false;
+    } catch (e) { say('roles-msg', friendly(e), 'err'); }
   }
 
   function updateCommunityBlock() { $('community-block').hidden = $('role').value !== 'community_registrar'; }
