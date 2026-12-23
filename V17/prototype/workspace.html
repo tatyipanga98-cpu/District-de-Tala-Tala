@@ -1,17 +1,19 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101b35">
-<title>Espace opérationnel — District de Tala-Tala V17</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#021c9d">
+<title>District de Tala-Tala — Gestion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./workspace.css">
+<link rel="stylesheet" href="./v16-theme.css">
 <script src="../../config.js"></script><script src="./workspace.js" defer></script>
 </head>
 <body>
 <div class="login-screen" id="loginScreen">
-  <div class="login-brand"><span class="brand-mark">TT</span><div><b>DISTRICT DE TALA-TALA</b><small>ESPACE OPÉRATIONNEL · V17</small></div></div>
+  <div class="login-brand"><span class="brand-mark">TT</span><div><b>DISTRICT DE TALA-TALA</b><small>ESPACE DE GESTION</small></div></div>
   <section class="login-card">
     <span class="eyebrow">ACCÈS NOMINATIF ET SÉCURISÉ</span>
     <h1>Bienvenue dans votre espace.</h1>
@@ -23,24 +25,27 @@
     </form>
     <p class="form-message" id="loginMessage" role="status"></p>
     <div class="security-note">Vos droits sont vérifiés par Supabase à chaque opération. Les données sont limitées à votre périmètre d’accès.</div>
+    <a class="back-v16" href="/v16.html">← Revenir aux rapports et statistiques</a>
   </section>
-  <footer>District de Tala-Tala · V17 · Accès contrôlé</footer>
+  <footer>District de Tala-Tala · Espace de gestion sécurisé</footer>
 </div>
 <div class="app" id="app" hidden>
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="./workspace.html"><span class="brand-mark">TT</span><span><b>TALA-TALA</b><small>ESPACE DE GESTION · V17</small></span></a>
-    <div class="side-label">ESPACE DE TRAVAIL</div>
+    <div class="side-label">ESPACE DE GESTION</div>
     <nav id="navigation" aria-label="Navigation principale"></nav>
-    <div class="side-bottom"><div class="user-chip"><span class="user-avatar" id="userInitials">TT</span><span><b id="userEmail">Compte connecté</b><small id="userScope">Périmètre autorisé</small></span></div><button id="signOut" class="signout">Déconnexion</button></div>
   </aside>
   <main class="main">
-    <header class="topbar"><button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu">☰</button><div><span class="breadcrumb">District de Tala-Tala /</span> <b id="pageCrumb">Vue d’ensemble</b></div><span class="secure-pill"><i></i> Session sécurisée</span></header>
+    <header class="topbar">
+      <button id="menuToggle" class="menu-toggle" aria-label="Ouvrir le menu" hidden>☰</button>
+      <a class="v16-brand" href="/v16.html"><img src="../../icons/logo-badge.png" alt="" width="34" height="34"><span><b>TALA-TALA</b><small>Champ apostolique de Kinshasa-Centre 2</small></span></a>
+      <div class="top-session"><span class="secure-pill"><i></i> Session sécurisée</span><span class="user-meta"><b id="userEmail">Compte connecté</b><small id="userScope">Périmètre autorisé</small></span><span id="userInitials" hidden>TT</span><button id="signOut" class="signout">Quitter</button></div>
+    </header>
     <section class="page">
       <div class="page-heading"><div><span class="eyebrow" id="pageEyebrow">PILOTAGE DU DISTRICT</span><h1 id="pageTitle">Vue d’ensemble</h1><p id="pageDescription">Les informations disponibles selon vos autorisations.</p></div><span class="today" id="today"></span></div>
       <div class="alert" id="pageAlert" hidden role="status"></div>
       <section id="content" aria-live="polite"></section>
     </section>
-    <footer class="footer">District de Tala-Tala · V17 <span>Les accès et les actions sont journalisés.</span></footer>
+    <footer class="footer">District de Tala-Tala <span>Les accès et les actions sont journalisés.</span><a href="/v16.html">Rapports et statistiques V16</a></footer>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
