@@ -1,46 +1,60 @@
-# Prototype d’interface V17 — District de Tala-Tala
+# V17 — Espace opérationnel du District de Tala-Tala
 
-Ce dossier contient une première maquette navigable de V17. Il est volontairement isolé des fichiers V16 à la racine du dépôt.
+V17 est isolée de V16. L’entrée de l’espace de travail est `workspace.html` (l’`index.html` de ce dossier y redirige). La page est protégée par Supabase Auth et les opérations sont limitées par les politiques RLS de la base.
 
-## Lancer la maquette
+## Modules de l’espace
 
-Aucun paquet, compilation ou variable d’environnement n’est requis.
+- **Vue d’ensemble** : indicateurs issus des données réelles, sans chiffres de démonstration.
+- **Répertoire des fidèles** : création, consultation, modification, archivage non destructif et historique.
+- **Familles** : dossiers familiaux et liens déclarés (parent, enfant, conjoint, tuteur, autre). Aucun lien n’est inféré automatiquement.
+- **Activités** : planification communautaire et activités du district.
+- **Offrandes** : saisie CDF/USD, soumission et validation.
+- **Secrétariat** : registre des correspondances reçues et expédiées, suivi des dossiers.
+- **Archives** : dépôt et téléchargement temporaire de documents dans un bucket privé V17.
+- **Commissions** : membres, responsables, programmes, activités et rapports périodiques.
 
-- Ouvrir `index.html` dans un navigateur récent.
-- Pour un aperçu local plus fiable, lancer un serveur statique depuis ce dossier, par exemple : `python -m http.server 8000`, puis ouvrir `http://localhost:8000`.
+## Fonctions organisationnelles et permissions techniques
 
-## Contenu livré
+Les fonctions organisationnelles sont enregistrées séparément des permissions techniques :
+- RD : Responsable de district
+- SRD : Suppléant du responsable de district
+- C.O : Chargé d'organisation
+- RC : Responsables de communautés
+- Responsable de commission
 
-- Tableau de bord responsive.
-- Navigation entre les espaces : communautés, fidèles, familles, activités, offrandes et commissions.
-- Écrans dédiés à chacun de ces modules, avec une présentation éditoriale et des repères fonctionnels propres.\n- Écran de connexion premium à l’état de maquette uniquement : aucun identifiant n’est accepté et aucune session n’est créée.
-- Illustrations vectorielles originales intégrées au dépôt : architecture du district et visuel dédié à chacun des six modules.
-- Aucun recours à des images distantes ni à des URL temporaires pour l’affichage du prototype.
-- Navigation par hash et adaptation des modules aux petits écrans.
-- Présentation des huit communautés connues du district.
-- États de démonstration et interactions locales (menu mobile, navigation, notifications).
-- Accessibilité de base : libellés de navigation, état actif, notification annoncée, fermeture du menu par Échap et prise en compte de la réduction des animations.
+Les autorités RD, SRD et C.O disposent d’un accès de district aux indicateurs, aux rapports soumis, au secrétariat et aux archives de district. Le RC est limité à sa communauté. Le responsable de commission et le rapporteur ne voient que leur commission. Un compte peut cumuler une fonction et une permission technique, sans que l’application invente de relation hiérarchique.
 
-## Limites et sécurité
+Les permissions techniques restent distinctes :
+- `technical_admin` : administration V17
+- `district_reader` : lecture agrégée du district
+- `community_registrar` : accès de saisie à la communauté affectée
+- `commission_reporter` : saisie des rapports de la commission affectée
 
-- Toutes les valeurs chiffrées sont fictives et ne décrivent pas les effectifs réels.
-- Aucun appel à Supabase, aucune authentification, aucun stockage local et aucune donnée personnelle.
-- Les espaces autres que le tableau de bord sont des écrans de démonstration : ils ne prétendent pas être des modules métier opérationnels.
-- Ne pas ajouter de vraies données dans cette maquette.
-- Ne pas configurer ce dossier comme racine de déploiement. Le prototype ne doit pas remplacer V16 ni être publié en production.
-- La connexion backend attend la validation de l'isolation des environnements, des rôles et des politiques RLS.
+## Base de données et sécurité
 
-## Direction d'interface
+Les migrations V17 sont additives. Elles ne suppriment aucune table et ne modifient pas les objets EG2026. Les tables opérationnelles V17 utilisent RLS en mode forcé, des permissions explicites et un journal d'audit. Les rapports de commission sont adressés par défaut au RD, au SRD et au C.O ; leur contenu est verrouillé après soumission, puis une autorité peut le valider ou le retourner sans modifier le contenu.
 
-Palette sobre bleu nuit / or, surfaces claires, typographie Manrope et DM Sans, densité modérée, cartes lisibles et adaptation mobile. Les contenus pastoraux ne figurent pas dans le tableau de bord général.
+Les archives utilisent le bucket privé `v17-archives`, limité à 20 Mo et à PDF, PNG, JPEG, DOCX et XLSX. Les liens de téléchargement sont temporaires. Aucun secret `service_role` n'est envoyé au navigateur.
 
-## Authentification et accès
+La page d'accueil statique de démonstration a été remplacée par l'entrée authentifiée : aucun chiffre fictif n'est affiché comme donnée réelle.
 
-L'écran [connexion.html](./connexion.html) est une maquette visuelle : ses champs et son bouton sont désactivés. Il ne vérifie aucun identifiant et ne crée aucune session.
+## Préparation et recette
 
-Avant toute connexion réelle, lire les documents de conception à la racine de `V17/` :
-- [Authentification et accès sécurisé](../AUTHENTIFICATION-ET-ACCES-SECURISE.md)
-- [Recette Auth et autorisations](../RECETTE-AUTHENTIFICATION-ET-AUTORISATIONS.md)
-- [Exemples RLS non exécutables](../EXEMPLES-RLS-NON-EXECUTABLE.sql)
+1. Appliquer les migrations V17 dans l'ordre chronologique indiqué dans `supabase/migrations`.
+2. Vérifier les comptes Auth, puis attribuer les fonctions organisationnelles et permissions techniques réelles.
+3. Tester les parcours avec un compte administrateur, un RD/SRD/C.O, un RC, un responsable de commission et un rapporteur.
+4. Vérifier l'isolation entre communautés, la lecture sans données individuelles pour les autorités de district, les soumissions/retours de rapports, et les permissions de stockage.
+5. Contrôler la navigation mobile, les erreurs réseau, les liens de téléchargement et les journaux d'audit.
+6. Faire valider la recette métier avant toute bascule du domaine principal.
 
-Aucun branchement Supabase, aucune migration et aucun accès à des dossiers réels ne sont inclus dans ce prototype.
+## Lancer localement
+
+Depuis ce dossier :
+
+```bash
+python -m http.server 8000
+```
+
+Ouvrir ensuite `http://localhost:8000/workspace.html`. Les écrans connectés nécessitent une configuration Supabase publique valide dans le fichier de configuration à la racine.
+
+V16 reste l'entrée de production tant que la recette V17 et l'autorisation de bascule ne sont pas confirmées.

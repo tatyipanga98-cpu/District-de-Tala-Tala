@@ -42,6 +42,7 @@ jobs:
           node --check V17/prototype/operation.js
           node --check V17/prototype/admin.js
           node --check V17/prototype/commission.js
+          node --check V17/prototype/workspace.js
 
       - name: Install test dependencies
         run: |
@@ -72,6 +73,7 @@ jobs:
           done
           node tests/v16.test.js
           node tests/v17-directory.test.js
+          node tests/v17-workspace.test.js
 
   v17-safety:
     name: V17 isolation guard
@@ -85,8 +87,11 @@ jobs:
         run: |
           set -euo pipefail
           test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
-          test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
-          test -f supabase/migrations/20261223000300_v17_commissions_reporting.sql
+          test -f supabase/migrations/20261223165330_v17_access_foundation_reconcile.sql
+          test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
+          test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
+          test -f supabase/migrations/20261223165325_v17_audit_log_compatibility_bridge.sql
+          test -f supabase/migrations/20261223165407_v17_operational_modules.sql
           grep -q "local/test database first" supabase/migrations/20261223000100_v17_shared_project_core.sql
           test -f V17/DECISION-COHABITATION-SUPABASE-FREE.md
           grep -q "aucune modification de la base active" V17/DECISION-COHABITATION-SUPABASE-FREE.md
@@ -131,10 +136,19 @@ jobs:
           $$;
           grant usage on schema auth to authenticated;
           grant execute on function auth.uid() to authenticated;
-          create table public.communities (id uuid primary key);
-          insert into public.communities(id) values
-            ('20000000-0000-4000-8000-000000000001'),
-            ('20000000-0000-4000-8000-000000000002');
+          create table public.communities (id uuid primary key, name text not null unique);
+          insert into public.communities(id,name) values
+            ('20000000-0000-4000-8000-000000000001','Communauté A'),
+            ('20000000-0000-4000-8000-000000000002','Communauté B');
+          create schema storage;
+          create table storage.buckets (id text primary key, name text not null, public boolean not null default false, file_size_limit bigint, allowed_mime_types text[]);
+          create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text not null, name text not null);
+          create or replace function storage.foldername(p_name text) returns text[] language sql immutable as $folder$
+            select case when array_length(parts,1)>1 then parts[1:array_length(parts,1)-1] else array[]::text[] end
+            from (select string_to_array(p_name, '/') as parts) q
+          $folder$;
+          grant usage on schema storage to authenticated;
+          grant execute on function storage.foldername(text) to authenticated;
           SQL
 
       - name: Apply V17 migration to ephemeral PostgreSQL
@@ -143,8 +157,11 @@ jobs:
         run: |
           set -euo pipefail
           psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
-          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
-          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000300_v17_commissions_reporting.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155133_v17_commissions_reporting.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223155153_v17_role_provisioning_audit_compatible.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223165325_v17_audit_log_compatibility_bridge.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223165330_v17_access_foundation_reconcile.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223165407_v17_operational_modules.sql
 
       - name: Run multi-community RLS integration tests
         env:
