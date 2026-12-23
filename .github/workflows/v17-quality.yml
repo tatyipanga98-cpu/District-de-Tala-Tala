@@ -40,6 +40,12 @@ jobs:
           node --check config.js
           node --check sw.js
 
+      - name: Install test dependencies
+        run: |
+          npm install --global playwright pdfjs-dist@4.10.38
+          echo "$(npm root -g)" >> "$GITHUB_PATH"
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
       - name: Run deterministic business-rule tests
         run: |
           node tests/schedule.test.js
@@ -47,12 +53,8 @@ jobs:
           node tests/edge.test.js
           node tests/stats.test.js
 
-      - name: Install Playwright and Chromium
-        run: |
-          npm install --global playwright pdfjs-dist@4.10.38
-          npx --yes playwright install --with-deps chromium
-          echo "$(npm root -g)" >> "$GITHUB_PATH"
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+      - name: Install Chromium
+        run: npx --yes playwright install --with-deps chromium
 
       - name: Run V16 browser regression suite
         shell: bash
