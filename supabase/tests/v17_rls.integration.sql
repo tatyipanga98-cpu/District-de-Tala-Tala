@@ -15,9 +15,12 @@ insert into public.v17_community_assignments (user_id, community_id, assignment_
   ('10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','community_registrar','10000000-0000-4000-8000-000000000001'),
   ('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','community_registrar','10000000-0000-4000-8000-000000000002');
 
-insert into public.v17_people (community_id, first_name, last_name, created_by) values
-  ('20000000-0000-4000-8000-000000000001','Alice','Communauté A','10000000-0000-4000-8000-000000000001'),
-  ('20000000-0000-4000-8000-000000000002','Benoît','Communauté B','10000000-0000-4000-8000-000000000002');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',true);
+insert into public.v17_people (community_id, first_name, last_name, created_by)
+values ('20000000-0000-4000-8000-000000000001','Alice','Communauté A','10000000-0000-4000-8000-000000000001');
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+insert into public.v17_people (community_id, first_name, last_name, created_by)
+values ('20000000-0000-4000-8000-000000000002','Benoît','Communauté B','10000000-0000-4000-8000-000000000002');
 
 -- RC A can read only A.
 set local role authenticated;
