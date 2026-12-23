@@ -60,7 +60,7 @@ async function resolveAccess(){
  $("today").textContent=new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  await navigate("dashboard");
 }
-function signOut(){state.token=null;state.refresh=null;state.user=null;state.sessionSource=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
+function signOut(){state.token=null;state.refresh=null;state.user=null;state.sessionSource=null;state.roles=[];state.assignments=[];state.communityId=null;sessionStorage.removeItem(sessionKey);localStorage.removeItem("tt_session");$("app").hidden=true;$("loginScreen").hidden=false;$("loginPassword").value="";}
 function canAdmin(){return state.roles.includes("technical_admin");}
 function canAuthority(){return state.organizationFunctions.some(x=>["RD","SRD","CO"].includes(x));}
 function canDistrict(){return canAdmin()||state.roles.includes("district_reader")||canAuthority();}
