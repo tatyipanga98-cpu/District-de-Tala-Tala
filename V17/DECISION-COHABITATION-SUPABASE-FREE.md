@@ -92,3 +92,20 @@ Cette décision est documentée dans Git. À ce stade :
 - aucun déploiement n'a été effectué.
 
 La cohabitation est conçue, mais elle ne sera déclarée testée qu'après exécution des tests sur un environnement local/isolé puis vérification de la base active en lecture seule.
+
+## 9. Bloc 2 — administration, commissions et rapports
+
+Le prototype administratif est disponible dans `V17/prototype/admin.html`. Il appelle exclusivement la fonction Edge `v17-provision-role` pour lire le registre administratif et modifier les mandats. La liste des comptes est obtenue via Auth Admin côté serveur ; les clés privilégiées ne sont jamais exposées au navigateur.
+
+La fonction Edge exige les secrets serveur suivants avant tout déploiement :
+- `SUPABASE_URL`
+- `SUPABASE_ANON_KEY` (ou `SUPABASE_PUBLISHABLE_KEY`)
+- `SUPABASE_SERVICE_ROLE_KEY` (ou `SUPABASE_SECRET_KEY`)
+- `V17_BOOTSTRAP_ADMIN_IDS` : liste séparée par des virgules d'UUID Auth autorisés à administrer les mandats ;
+- `V17_ALLOWED_ORIGINS` : origines exactes du site de prévisualisation/de production autorisées, séparées par des virgules.
+
+Les UUID d'administrateurs initiaux doivent être confirmés dans Supabase Auth par le propriétaire du projet. Aucun UUID n'est déduit d'un e-mail et aucun compte n'est promu automatiquement. Les secrets ne doivent être ni commités dans Git ni ajoutés au JavaScript du navigateur.
+
+La migration `20261223000300_v17_commissions_reporting.sql` ajoute les commissions, leurs affectations et les rapports périodiques. RLS limite la lecture aux membres affectés ; le rapporteur ne peut modifier que ses brouillons ou rapports retournés. Un rapport soumis est verrouillé côté base. Les validations hiérarchiques et la console de rédaction des rapports restent à livrer avant utilisation opérationnelle.
+
+Statut : interface et schéma ajoutés à la branche de travail ; déploiement des secrets, application des migrations et validation CI restent des prérequis avant toute activation réelle.
