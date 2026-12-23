@@ -2,7 +2,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ROLES = new Set(["community_registrar", "district_reader", "commission_reporter", "technical_admin"]);
-const encoder = new TextEncoder();
 
 function cors(origin: string | null) {
   const allowed = (Deno.env.get("V17_ALLOWED_ORIGINS") ?? "").split(",").map(x => x.trim()).filter(Boolean);
