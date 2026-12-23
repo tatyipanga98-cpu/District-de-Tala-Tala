@@ -30,7 +30,8 @@ function check(label,ok,detail=''){console.log((ok?'OK   ':'ECHEC')+' '+label+(d
  await page.locator('#loginForm button[type=submit]').click();
  await page.waitForSelector('#app:not([hidden])');
  check('Session ouverte après vérification des rôles',await page.locator('#userEmail').innerText()==='registre@test.cd');
- check('Périmètre communautaire affiché',(await page.locator('#userScope').innerText()).includes('Saisie communautaire'));
+ const scopeText=await page.locator('#userScope').textContent();
+  check('Périmètre communautaire affiché',String(scopeText||'').includes('Saisie communautaire'));
  check('Aucune statistique fictive : chiffres réels à zéro',await page.locator('.stat strong').allTextContents().then(x=>x.includes('0')));
  check('Secrétariat non exposé à un compte communautaire',await page.locator('[data-tab=secretariat]').count()===0);
  check('Commissions non exposées sans affectation',await page.locator('[data-tab=commissions]').count()===0);
