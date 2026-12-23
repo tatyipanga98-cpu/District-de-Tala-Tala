@@ -1,57 +1,80 @@
-# V17 — Audit de blocage avant réalisation et bascule
+# V17 — Audit des conditions de cohabitation et de bascule
 
 Date : 23 décembre 2026  
-Branche : `v17/fondations-dossiers`  
-Statut : **bascule interdite à ce stade — dépendances externes et décisions d'habilitation manquantes**
+Branche de travail : `v17/cohabitation-supabase-free`  
+Statut : **cohabitation conçue ; tests applicatifs/RLS non encore exécutés ; aucune bascule autorisée**.
 
-## 1. Vérifications réalisées
+## 1. Décision actualisée
 
-- Le dépôt GitHub est accessible et la branche `v17/fondations-dossiers` contient le prototype et les documents de conception.
-- La branche d'archive V16 `archive/v16-2026-12-23` est conservée séparément.
-- La branche de production reste `main`; aucune modification de production ni aucun déploiement n'a été effectué.
-- Le projet Supabase actif actuellement référencé par V16 est `kpdyowuhxekajsbnormp`.
-- L'inventaire Supabase confirme la présence simultanée d'objets V16 (communautés, profils, rapports, officiants, contrôles, validations, journaux) et d'objets EG2026 (`eg26_profiles`, `eg2026_members`, `eg2026_workspace`, activités, documents, ateliers, etc.).
-- Le référentiel contient les huit communautés attendues : Makambo 1, Makambo 2, Révélation, Règne, Source de vie, Tala-Tala 1, Tala-Tala 2 et Temps.
-- Les rôles V16 observés dans `public.profiles` sont des rôles techniques historiques (`community_clerk`, `commission`, `district_admin`, etc.). Ils ne permettent pas de déduire les autorisations V17 des fonctions RD, SRD et C.O.
-- Les politiques existantes montrent que V16 accorde déjà des accès de lecture plus larges à certains rôles historiques. Elles ne doivent pas être réutilisées telles quelles pour les nouveaux dossiers V17.
-- Les contrôles Supabase signalent notamment la protection contre les mots de passe compromis désactivée et six fonctions `SECURITY DEFINER` exécutables par `authenticated`. Ces fonctions doivent être auditées individuellement; aucune révocation globale n'a été faite car elles peuvent être nécessaires à V16 ou EG2026.
+La contrainte du forfait Supabase Free exclut la création d'un nouveau projet dans le cadre de ce chantier. La décision est de faire cohabiter V16, EG2026 et V17 dans le projet existant `kpdyowuhxekajsbnormp`, avec des frontières logiques strictes.
 
-## 2. Pourquoi le développement connecté ne peut pas commencer sur la base actuelle
+Le document de référence est désormais `DECISION-COHABITATION-SUPABASE-FREE.md`. Les recommandations antérieures imposant un nouveau projet sont remplacées pour ce chantier par cette décision.
 
-La V17 prévoit des dossiers individuels, familiaux, sacramentels, pastoraux et sociaux. Le projet Supabase actif est une base partagée V16/EG2026. Ajouter ces dossiers à cette base créerait une nouvelle dépendance à un environnement déjà partagé et dont les fonctions et politiques servent deux applications distinctes.
+## 2. État vérifié en lecture seule
 
-Le document `AUTHENTIFICATION-ET-ACCES-SECURISE.md` impose donc un projet Supabase dédié à V17. Aucun projet dédié actif et approuvé n'a été identifié dans l'inventaire actuel. Les projets inactifs existants ne sont pas réaffectés sans décision explicite.
+- Projet Supabase actif : `kpdyowuhxekajsbnormp`.
+- V16 et EG2026 sont présents dans le même projet.
+- Les tables historiques clés `profiles`, `reports`, `communities`, `eg26_profiles`, `eg2026_members` et `eg2026_workspace` sont présentes.
+- Contrôle SQL du 23 décembre 2026 : zéro table publique `v17_*`, zéro fonction publique `v17_*), aucun bucket `v17-private-files`.
+- Aucun objet V17 n'a été créé dans la base active.
+- Six fonctions `SECURITY DEFINER` sont signalées comme exécutables par authenticated. Elles sont préexistantes et ne doivent pas être modifiées en bloc.
+- La protection contre les mots de passe compromis est signalée désactivée.
+- Les Edge Functions `admin-create-user` et `swift-api` sont actives et restent hors périmètre V17.
 
-## 3. Décisions et dépendances bloquantes
+## 3. Architecture documentée
 
-1. **Environnement V17 isolé :** choisir ou autoriser la création d'un projet Supabase exclusivement V17. Si un coût est proposé, celui-ci doit être présenté et accepté avant création.
-2. **Habilitations nominatives :** valider les droits respectifs du RD, SRD, C.O, des RC, responsables de commissions et administrateurs techniques, notamment sur les dossiers individuels, les sacrements, les familles, les notes pastorales, les dossiers sociaux, les offrandes et les exports.
-3. **Comptes et MFA :** désigner les comptes nominatifs, les responsables de gestion des comptes et les personnes soumises au MFA obligatoire.
-4. **Déploiement :** confirmer l'environnement de publication V17 (hébergement et domaine) avant de configurer les secrets et les URL Auth.
+- Tables dédiées préfixées `v17_`.
+- Attribution des rôles et mandats V17 indépendante des profils V16/EG2026.
+- Référence aux UUID des huit communautés existantes, sans modifier le référentiel.
+- RLS sur chaque table V17 exposée.
+- Aucun rôle historique converti automatiquement en rôle V17.
+- Aucun accès implicite pour RD, SRD, C.O, RC, commission ou administrateur technique.
+- Notes pastorales exclues du premier lot.
+- Bucket privé `v17-private-files`, à créer et tester ultérieurement.
+- Aucun changement de fonction, policy, trigger, bucket ou table historique.
 
-Ces décisions ne peuvent pas être inventées par le développeur : elles déterminent qui pourra consulter des données personnelles et confidentielles.
+## 4. Livrables de conception sur cette branche
 
-## 4. Actions de sécurité volontairement non exécutées
+- `DECISION-COHABITATION-SUPABASE-FREE.md`
+- `COHABITATION-SQL-PROPOSITION-NON-EXECUTABLE.sql`
+- `TESTS-COHABITATION-SUPABASE.md`
 
-- Aucune migration SQL V17 exécutée sur `kpdyowuhxekajsbnormp`.
-- Aucune table V16 ou EG2026 supprimée, renommée ou modifiée.
-- Aucune fonction Edge existante remplacée.
-- Aucune clé secrète/service_role lue, copiée ou exposée.
-- Aucune donnée V16/EG2026 copiée dans la V17.
-- Aucun rôle RD/SRD/C.O attribué par déduction.
-- Aucun déploiement ni changement de branche par défaut.
+Le SQL est une proposition, pas une migration prête à exécuter en production. Il doit être testé sur une instance locale Supabase avant toute application à la base active.
 
-## 5. Conditions de reprise et d'acceptation
+## 5. Tests et limites
 
-Dès que l'environnement isolé et les habilitations sont validés :
+Réalisé :
+- inventaire Supabase en lecture seule des tables, migrations, alertes et Edge Functions ;
+- vérification SQL en lecture seule de l'absence d'objets V17 actifs et de la présence des principales tables historiques ;
+- revue de l'architecture, des rôles et des risques RLS.
 
-1. provisionner et auditer le projet Supabase V17 ;
-2. créer les tables V17 avec RLS restrictive, tests positifs et négatifs entre communautés ;
-3. mettre en place Auth SSR, MFA, révocation et journaux ;
-4. implémenter les parcours métier par domaine et les tests de non-régression V16 ;
-5. tester Storage privé, exports et restauration ;
-6. exécuter une recette complète sur préproduction ;
-7. ouvrir une PR de bascule, examiner le diff et les contrôles CI ;
-8. basculer seulement après validation explicite et avec procédure de retour arrière testée.
+Non réalisé :
+- exécution de la migration sur une base locale PostgreSQL/Supabase ;
+- tests RLS authentifiés avec deux RC fictifs ;
+- tests REST/RPC et Storage ;
+- tests de non-régression V16 et EG2026 ;
+- rapport Advisors après ajout V17 ;
+- déploiement et bascule applicative.
 
-**Conclusion :** V16 reste la version de référence et son archive est préservée. Le prototype V17 n'est pas une application opérationnelle. La bascule ne peut pas être déclarée terminée tant que les conditions ci-dessus ne sont pas remplies.
+**La cohabitation est conçue et son état initial contrôlé en lecture seule. Elle n'est pas encore déclarée testée ni mise en production.**
+
+## 6. Conditions obligatoires avant bascule
+
+1. Exécuter la migration sur une base locale et vérifier le diff SQL.
+2. Corriger les éventuels défauts et automatiser les tests RLS.
+3. Tester les refus d'accès des comptes V16 seuls, EG2026 seuls et sans rôle V17.
+4. Tester les accès positifs et négatifs entre deux communautés.
+5. Tester Storage privé, fonctions, exports et absence de fuite par vues/API.
+6. Exécuter les scénarios de non-régression V16 et EG2026.
+7. Obtenir un snapshot exploitable et tester un rollback limité aux objets V17.
+8. Vérifier les Supabase Advisors.
+9. Valider les habilitations nominatives avant attribution des rôles réels.
+10. Ouvrir une PR et basculer seulement après recette.
+
+## 7. État de production
+
+- `main` : inchangée.
+- Archive V16 : conservée sur `archive/v16-2026-12-23`.
+- Supabase actif : aucune modification V17.
+- Données V16/EG2026 : aucune suppression, copie ou modification par ce chantier.
+- Déploiement : aucun.
