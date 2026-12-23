@@ -352,6 +352,48 @@ $history$;
 revoke all on function public.v17_person_history(uuid) from public,anon;
 grant execute on function public.v17_person_history(uuid) to authenticated;
 
+-- Organizational appointments are deliberately separate from technical permissions.
+create table public.v17_organization_assignments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete restrict,
+  function_code text not null check (function_code in ('RD','SRD','CO','RC','commission_responsible')),
+  community_id uuid references public.communities(id) on delete restrict,
+  commission_id uuid references public.v17_commissions(id) on delete restrict,
+  active boolean not null default true,
+  valid_from timestamptz not null default now(),
+  valid_until timestamptz,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  check (valid_until is null or valid_until>valid_from),
+  check (
+    (function_code='RC' and community_id is not null and commission_id is null)
+    or (function_code='commission_responsible' and community_id is null and commission_id is not null)
+    or (function_code in ('RD','SRD','CO') and community_id is null and commission_id is null)
+  )
+);
+create unique index v17_org_district_function_active_idx
+  on public.v17_organization_assignments(function_code)
+  where active=true and function_code in ('RD','SRD','CO');
+create unique index v17_org_rc_community_active_idx
+  on public.v17_organization_assignments(community_id)
+  where active=true and function_code='RC';
+create unique index v17_org_commission_lead_active_idx
+  on public.v17_organization_assignments(commission_id)
+  where active=true and function_code='commission_responsible';
+create index v17_org_user_active_idx
+  on public.v17_organization_assignments(user_id,function_code)
+  where active=true;
+
+alter table public.v17_organization_assignments enable row level security;
+alter table public.v17_organization_assignments force row level security;
+create policy v17_org_assignments_read_self on public.v17_organization_assignments
+for select to authenticated using (user_id=(select auth.uid()) or public.v17_is_admin());
+create policy v17_org_assignments_insert_admin on public.v17_organization_assignments
+for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
+create policy v17_org_assignments_update_admin on public.v17_organization_assignments
+for update to authenticated using (public.v17_is_admin()) with check (public.v17_is_admin());
+
+
 revoke all on public.v17_families,public.v17_family_members,public.v17_activities,
   public.v17_offerings,public.v17_secretariat_records,public.v17_archive_documents,
   public.v17_records_audit from public,anon,authenticated;
@@ -492,47 +534,6 @@ drop trigger if exists v17_person_sacraments_audit on public.v17_person_sacramen
 create trigger v17_person_sacraments_audit after insert or update on public.v17_person_sacraments
 for each row execute function public.v17_audit_operational_record();
 
-
--- Organizational appointments are deliberately separate from technical permissions.
-create table public.v17_organization_assignments (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete restrict,
-  function_code text not null check (function_code in ('RD','SRD','CO','RC','commission_responsible')),
-  community_id uuid references public.communities(id) on delete restrict,
-  commission_id uuid references public.v17_commissions(id) on delete restrict,
-  active boolean not null default true,
-  valid_from timestamptz not null default now(),
-  valid_until timestamptz,
-  created_by uuid not null references auth.users(id) on delete restrict,
-  created_at timestamptz not null default now(),
-  check (valid_until is null or valid_until>valid_from),
-  check (
-    (function_code='RC' and community_id is not null and commission_id is null)
-    or (function_code='commission_responsible' and community_id is null and commission_id is not null)
-    or (function_code in ('RD','SRD','CO') and community_id is null and commission_id is null)
-  )
-);
-create unique index v17_org_district_function_active_idx
-  on public.v17_organization_assignments(function_code)
-  where active=true and function_code in ('RD','SRD','CO');
-create unique index v17_org_rc_community_active_idx
-  on public.v17_organization_assignments(community_id)
-  where active=true and function_code='RC';
-create unique index v17_org_commission_lead_active_idx
-  on public.v17_organization_assignments(commission_id)
-  where active=true and function_code='commission_responsible';
-create index v17_org_user_active_idx
-  on public.v17_organization_assignments(user_id,function_code)
-  where active=true;
-
-alter table public.v17_organization_assignments enable row level security;
-alter table public.v17_organization_assignments force row level security;
-create policy v17_org_assignments_read_self on public.v17_organization_assignments
-for select to authenticated using (user_id=(select auth.uid()) or public.v17_is_admin());
-create policy v17_org_assignments_insert_admin on public.v17_organization_assignments
-for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
-create policy v17_org_assignments_update_admin on public.v17_organization_assignments
-for update to authenticated using (public.v17_is_admin()) with check (public.v17_is_admin());
 
 create or replace function public.v17_can_manage_community(p_community uuid)
 returns boolean
