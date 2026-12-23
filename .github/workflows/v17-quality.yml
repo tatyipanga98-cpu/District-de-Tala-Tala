@@ -42,6 +42,7 @@ jobs:
           node --check V17/prototype/operation.js
           node --check V17/prototype/admin.js
           node --check V17/prototype/commission.js
+          node --check V17/prototype/workspace.js
 
       - name: Install test dependencies
         run: |
@@ -72,6 +73,7 @@ jobs:
           done
           node tests/v16.test.js
           node tests/v17-directory.test.js
+          node tests/v17-workspace.test.js
 
   v17-safety:
     name: V17 isolation guard
