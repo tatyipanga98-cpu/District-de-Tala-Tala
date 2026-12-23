@@ -378,4 +378,79 @@ begin
   end if;
 end $$;
 
+
+-- Administrative and district-authority visibility for commission reporting.
+drop policy if exists v17_commissions_read_admin on public.v17_commissions;
+create policy v17_commissions_read_admin on public.v17_commissions
+for select to authenticated using (public.v17_is_admin());
+drop policy if exists v17_commissions_read_district on public.v17_commissions;
+create policy v17_commissions_read_district on public.v17_commissions
+for select to authenticated using (public.v17_is_district_reader());
+drop policy if exists v17_commission_assignments_read_admin on public.v17_commission_assignments;
+create policy v17_commission_assignments_read_admin on public.v17_commission_assignments
+for select to authenticated using (public.v17_is_admin());
+drop policy if exists v17_commission_reports_insert_admin on public.v17_commission_reports;
+create policy v17_commission_reports_insert_admin on public.v17_commission_reports
+for insert to authenticated with check (public.v17_is_admin() and created_by=(select auth.uid()));
+drop policy if exists v17_commission_reports_update_admin_draft on public.v17_commission_reports;
+create policy v17_commission_reports_update_admin_draft on public.v17_commission_reports
+for update to authenticated using (public.v17_is_admin() and status in ('draft','returned'))
+with check (public.v17_is_admin());
+drop policy if exists v17_commission_reports_review_district on public.v17_commission_reports;
+create policy v17_commission_reports_review_district on public.v17_commission_reports
+for update to authenticated
+using (public.v17_is_admin() or (public.v17_is_district_reader() and status='submitted'))
+with check (public.v17_is_admin() or (public.v17_is_district_reader() and status in ('returned','validated')));
+
+create or replace function public.v17_guard_commission_report_write()
+returns trigger
+language plpgsql
+set search_path=''
+as $report_guard$
+begin
+  if auth.uid() is null then raise exception 'V17 authenticated actor required' using errcode='42501'; end if;
+  if tg_op='INSERT' then
+    if new.created_by is distinct from auth.uid() then raise exception 'V17 actor mismatch' using errcode='42501'; end if;
+    new.updated_by:=auth.uid();
+    if new.status='submitted' then new.submitted_at:=now(); end if;
+    return new;
+  end if;
+  if new.id is distinct from old.id or new.commission_id is distinct from old.commission_id
+     or new.created_by is distinct from old.created_by or new.created_at is distinct from old.created_at then
+    raise exception 'V17 report identity is immutable' using errcode='42501';
+  end if;
+  if old.status in ('draft','returned') then
+    if old.created_by is distinct from auth.uid() and not public.v17_is_admin() then
+      raise exception 'V17 report owner required' using errcode='42501';
+    end if;
+    new.updated_by:=auth.uid();new.updated_at:=now();
+    if new.status='submitted' and old.status<>'submitted' then new.submitted_at:=now(); end if;
+    return new;
+  end if;
+  if old.status='submitted' and (public.v17_is_admin() or public.v17_is_district_reader()) then
+    if new.title is distinct from old.title
+       or new.reporting_period_start is distinct from old.reporting_period_start
+       or new.reporting_period_end is distinct from old.reporting_period_end
+       or new.content is distinct from old.content
+       or new.recipient_codes is distinct from old.recipient_codes then
+      raise exception 'V17 district review cannot alter report content' using errcode='42501';
+    end if;
+    if new.status not in ('returned','validated') then
+      raise exception 'V17 district review must validate or return the report' using errcode='22023';
+    end if;
+    new.updated_by:=auth.uid();new.updated_at:=now();
+    return new;
+  end if;
+  raise exception 'V17 submitted or validated report is immutable' using errcode='42501';
+end;
+$report_guard$;
+revoke all on function public.v17_guard_commission_report_write() from public,anon,authenticated;
+
+drop trigger if exists v17_person_sacraments_stamp on public.v17_person_sacraments;
+create trigger v17_person_sacraments_stamp before insert or update on public.v17_person_sacraments
+for each row execute function public.v17_stamp_actor();
+drop trigger if exists v17_person_sacraments_audit on public.v17_person_sacraments;
+create trigger v17_person_sacraments_audit after insert or update on public.v17_person_sacraments
+for each row execute function public.v17_audit_operational_record();
+
 commit;
