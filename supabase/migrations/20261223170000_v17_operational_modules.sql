@@ -395,7 +395,7 @@ drop policy if exists v17_commissions_read_responsible on public.v17_commissions
 create policy v17_commissions_read_responsible on public.v17_commissions
 for select to authenticated using (exists(
   select 1 from public.v17_organization_assignments a
-  where a.commission_id=id and a.user_id=(select auth.uid())
+  where a.commission_id=v17_commissions.id and a.user_id=(select auth.uid())
     and a.function_code='commission_responsible' and a.active
     and a.valid_from<=now() and (a.valid_until is null or a.valid_until>now())
 ));
