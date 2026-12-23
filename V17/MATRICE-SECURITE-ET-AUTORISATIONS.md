@@ -1,69 +1,72 @@
 # V17 — Matrice de sécurité et modèle d'autorisation
 
 Date : 23 décembre 2026  
-Branche : `v17/fondations-dossiers`  
-Statut : spécification de sécurité — à valider avant toute policy ou GRANT.
+Branche : `v17/cohabitation-supabase-free`  
+Statut : spécification conservatrice ; aucune autorisation réelle attribuée.
 
-## 1. Décision d'architecture
+## 1. Décision d'architecture applicable
 
-La V17 doit être construite dans un projet Supabase distinct de celui qui héberge actuellement V16 et EG2026, ou dans un environnement isolé explicitement démontré comme étanche. L'audit a relevé un partage du projet, du schéma public et de certains identifiants Auth. Ce constat ne prouve pas une fuite actuelle, mais il interdit d'ajouter des données familiales et pastorales avant des tests d'isolation.
+Compte tenu de la contrainte du forfait Supabase Free, V17 est conçue pour cohabiter avec V16 et EG2026 dans le projet existant. Il s'agit d'une isolation logique, pas physique. Cette décision n'autorise aucune modification des objets historiques.
 
-Le schéma de conception `v17_private` est fermé par défaut :
-- aucun accès direct via Data API ;
-- aucun GRANT à `anon` ou `authenticated` ;
-- RLS activé et forcé sur chaque table ;
-- aucune policy permissive tant que les rôles et périmètres ne sont pas confirmés ;
-- accès applicatif ultérieur par fonctions serveur étroites, contrôlées et journalisées.
+La séparation physique reste préférable pour les données familiales, pastorales et sociales. En cohabitation, ces domaines sensibles restent exclus du premier lot jusqu'à une revue de sécurité complète et une validation opérationnelle.
 
-## 2. Matrice initiale (les droits non validés restent refusés)
+Invariants :
+- objets V16 et EG2026 intacts : tables, policies, fonctions, triggers, Edge Functions, buckets, utilisateurs et paramètres Auth ;
+- rôles V17 indépendants des profils V16 et EG2026 ;
+- toutes les nouvelles tables portent le préfixe `v17_`, RLS activée et forcée ;
+- aucun secret/service_role dans le navigateur ;
+- aucun compte ou rôle attribué automatiquement ;
+- aucune migration appliquée à la base active à ce stade.
+
+## 2. Matrice conservatrice
 
 | Domaine | RC de sa communauté | Commission | RD / SRD / C.O | Admin technique |
 |---|---|---|---|---|
-| Répertoire individuel | Lecture/édition limitée à sa communauté, à valider | Aucun droit global | Agrégats par défaut ; accès nominatif à définir | Support technique sans droit pastoral |
-| Coordonnées privées | Masquées par défaut ; besoin opérationnel à valider | Refus | Refus par défaut | Refus |
-| Foyers et relations | Seulement si toutes les personnes sont dans son périmètre ; sinon refus | Refus | Agrégats uniquement | Refus |
-| Étapes administratives/sacramentelles | Accès séparé à valider | Refus par défaut | Refus par défaut | Refus |
-| Notes pastorales | Refus | Refus | Aucun accès automatique | Aucun accès de contenu |
-| Offrandes | Saisie/consultation de sa communauté selon circuit à valider | Aucun droit | Validation/agrégats selon mandat confirmé | Support sans modification métier |
-| Rapports de commission | Aucun droit par défaut | Création et suivi de sa commission | Destinataires directs RD, SRD et C.O ; accès précis à confirmer | Support |
-| Journal d'audit | Aucun | Aucun | Auditeurs nommés seulement | Accès opérationnel minimal, lui-même audité |
+| Répertoire administratif | Lecture/création/modification dans son périmètre après mandat V17 | Aucun droit global | Agrégats seulement tant que les droits détaillés ne sont pas validés | Support technique, sans accès métier implicite |
+| Coordonnées privées | Champs strictement nécessaires, à valider | Refus | Refus par défaut | Refus |
+| Foyers et relations | Hors premier lot | Refus | Refus | Refus |
+| Étapes sacramentelles | Hors premier lot | Refus | Refus | Refus |
+| Notes pastorales | Hors premier lot | Refus | Aucun accès automatique | Aucun accès au contenu |
+| Offrandes | Hors premier lot technique initial | Aucun droit | Aucun droit avant matrice validée | Support sans modification métier |
+| Rapports de commission | Aucun droit par défaut | Rapports de sa commission | Destinataires directs RD, SRD et C.O ; droits à valider | Support |
+| Journal d'audit | Aucun | Aucun | Auditeurs nominativement autorisés | Accès opérationnel minimal et audité |
 
-**Principe :** la colonne « RD / SRD / C.O » ne signifie pas que ces trois fonctions possèdent les mêmes droits. La matrice est volontairement conservatrice ; chaque fonction doit être spécifiée séparément.
+RD, SRD et C.O sont des fonctions distinctes. Cette matrice ne leur attribue pas des droits identiques et n'invente aucune hiérarchie entre elles.
 
-## 3. Règles RLS à implémenter et tester
+## 3. Règles RLS obligatoires
 
-1. Le périmètre d'un RC est dérivé d'une affectation active vérifiée côté base, jamais d'un champ modifiable par le navigateur.
-2. Le rôle organisationnel est stocké dans un registre de mandats contrôlé ; ne jamais faire confiance à `user_metadata` ou à une valeur envoyée par le client.
-3. Une mise à jour doit vérifier le périmètre dans `USING` et dans `WITH CHECK`, afin d'empêcher le transfert d'une fiche vers une autre communauté.
-4. Les jointures familiales ne doivent pas élargir le périmètre : une requête qui touche deux personnes de communautés différentes doit être refusée ou ne retourner que les données explicitement autorisées.
-5. La visibilité d'un dossier pastoral nécessite une autorisation nominative active sur ce dossier, avec date de validité et motif ; aucune fonction de district ne reçoit un accès global implicite.
-6. Les notes pastorales sont inaccessibles au Data API. Les fonctions d'accès doivent vérifier `auth.uid()`, l'autorisation active, la finalité et journaliser l'accès sans copier le texte.
-7. Les vues consolidées de district ne présentent que des agrégats avec seuil minimal anti-réidentification ; pas de filtre permettant de retrouver une personne à partir d'un petit groupe.
-8. Les offres CDF et USD restent des lignes séparées, avec validation distincte et traçabilité de correction.
-9. Les exports sont une permission spécifique, limitée par période, communauté et finalité ; chaque export est journalisé.
-10. Les administrateurs techniques ne deviennent pas automatiquement responsables pastoraux ni validateurs financiers.
+1. Deny by default : un compte Auth sans mandat V17 ne lit ni n'écrit aucune donnée V17.
+2. Les rôles et affectations sont enregistrés dans des tables V17 dédiées ; jamais déduits de `user_metadata`, d'un e-mail ou d'un profil historique.
+3. Le périmètre communautaire est calculé côté base à partir d'une affectation active, jamais à partir d'une valeur client non vérifiée.
+4. Les opérations UPDATE contrôlent le périmètre dans `USING` et `WITH CHECK`.
+5. Les tables de mandats ne sont pas modifiables par les utilisateurs ordinaires ; l'attribution relève d'une procédure d'administration contrôlée.
+6. Les jointures ne doivent pas élargir le périmètre communautaire.
+7. Les fonctions privilégiées doivent être auditées individuellement, avec `search_path` contrôlé et EXECUTE minimal.
+8. Les exports constituent une permission distincte et sont journalisés.
+9. Les montants CDF et USD ne sont jamais additionnés.
+10. Aucun administrateur technique ne reçoit automatiquement de droits pastoraux ou financiers.
 
-## 4. Anti-patterns interdits
+## 4. Tests négatifs obligatoires
 
-- `TO authenticated USING (true)` ;
-- accès global fondé uniquement sur le rôle `authenticated` ;
-- décision d'autorisation fondée sur `raw_user_meta_data` / `user_metadata` ;
-- confiance dans `community_id` envoyé par le client ;
-- autorisation familiale héritée du lien parent/conjoint ;
-- notes pastorales dans les caches PWA, notifications, analytics ou logs ;
-- vues qui contournent RLS sans `security_invoker = true` lorsque cela s'applique ;
-- fonctions `SECURITY DEFINER` exposées dans `public` ou exécutables par `PUBLIC` sans contrôle strict ;
-- clés `service_role` dans le navigateur ;
-- CORS wildcard sur les fonctions d'administration.
+- compte Auth sans rôle V17 : aucune lecture/écriture ;
+- RC de communauté A : aucune lecture/écriture sur communauté B ;
+- compte V16 seul : aucun accès V17 ;
+- compte EG2026 seul : aucun accès V17 ;
+- RC : impossibilité de s'attribuer un rôle ou une autre communauté ;
+- utilisateur autorisé : impossibilité de modifier `community_id`, `created_by` ou l'identité d'une fiche ;
+- accès direct PostgREST : mêmes refus que l'interface ;
+- Storage : aucun accès anonyme et aucun accès intercommunautaire ;
+- tests de non-régression V16 et EG2026.
 
-## 5. Conditions de feu vert sécurité
+## 5. Conditions de feu vert
 
-- [ ] Projet V17 séparé et identifié ; aucune donnée V16/EG2026 copiée sans plan approuvé.
-- [ ] Configuration Data API / schémas exposés documentée.
-- [ ] Identités et mandats organisationnels rapprochés et vérifiés.
-- [ ] Policies testées avec des comptes de chaque communauté et de chaque fonction.
-- [ ] Tests négatifs cross-community et cross-application réussis.
-- [ ] Journalisation des accès sensibles et exports vérifiée.
-- [ ] Sauvegarde restaurée dans un environnement de test.
-- [ ] Revue des advisors Supabase sans alerte critique non traitée.
-- [ ] Test de non-régression des rapports et validations V16 terminé avant toute cohabitation ou migration.
+- [ ] Migration exécutée et testée sur une base locale/isolée.
+- [ ] Tests RLS positifs et négatifs exécutés avec JWT de test.
+- [ ] Attribution et révocation des mandats vérifiées.
+- [ ] Storage privé et politiques testés.
+- [ ] Sauvegarde/restauration vérifiée.
+- [ ] Revue des advisors Supabase et journaux terminée.
+- [ ] Non-régression V16/EG2026 validée.
+- [ ] Validation explicite avant migration de production.
+
+Tant que ces conditions ne sont pas remplies, V17 reste en préproduction et aucune donnée réelle ne doit être saisie.
