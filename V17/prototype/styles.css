@@ -43,3 +43,39 @@ h1{font-size:30px;letter-spacing:-1.35px}
 .phase-step>span{width:27px;height:27px}
 .footer{letter-spacing:.15px}
 @media(max-width:760px){.hero-art{min-height:245px;padding:23px 20px}.hero-copy h2{font-size:24px}.hero-copy p{max-width:270px}.hero-seal{right:18px;bottom:17px;opacity:.7}.hero-orbit{right:-45px}.orbit-one{right:-65px}.orbit-two{right:-25px}.hero-art:after{right:-35%;}.page-content{padding-top:20px}h1{font-size:25px}}
+
+/* V17 MODULE EXPERIENCE — dedicated editorial screens */
+[hidden]{display:none!important}
+.module-stage{padding-bottom:4px}
+.module-banner{position:relative;isolation:isolate;overflow:hidden;min-height:215px;border-radius:14px;padding:30px 34px;display:flex;align-items:center;background:linear-gradient(112deg,#101b35,#1b304b 65%,#334b54);box-shadow:0 18px 42px #15264018}
+.module-banner:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#101b35 0%,#101b35e8 48%,transparent 100%),repeating-linear-gradient(135deg,transparent 0 34px,#ffffff08 35px 36px)}
+.module-banner-copy{max-width:650px;position:relative;z-index:2}
+.module-kicker{font-size:8px;font-weight:800;letter-spacing:1.8px;color:#dec58f}
+.module-banner h2{font:750 clamp(23px,3vw,34px)/1.15 Manrope;color:#fff;letter-spacing:-1.2px;margin:13px 0 9px;max-width:580px}
+.module-banner p{font-size:11px;line-height:1.75;color:#c3ccd7;max-width:550px}
+.module-mark{display:block;margin-top:18px;font-size:8px;letter-spacing:1.5px;color:#9caabe;font-weight:700}
+.module-mark b{color:#d6b979;margin:0 5px}
+.module-art{position:absolute;right:8%;top:50%;transform:translateY(-50%);width:190px;height:190px;border:1px solid #d9c18a4d;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 24px #d9c18a0b,0 0 0 55px #d9c18a08}
+.art-ring{position:absolute;border:1px solid #d9c18a55;border-radius:50%}.ring-a{inset:22px}.ring-b{inset:48px;border-color:#ffffff30}
+.art-monogram{font:400 58px Manrope;color:#dfc78f;opacity:.9}
+.module-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:24px 1px 13px}
+.module-section-head h3{font:750 16px Manrope;color:#1a2940;letter-spacing:-.5px;margin-top:5px}
+.module-demo-tag{font-size:8px;letter-spacing:1px;color:#9a824f;background:#f7f2e7;padding:7px 9px;border-radius:5px}
+.module-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.module-card{min-height:165px;padding:17px 18px 15px;border:1px solid #e7ebf0;background:linear-gradient(145deg,#fff,#fdfdfc);border-radius:11px;box-shadow:0 9px 28px #15264008;position:relative;overflow:hidden}
+.module-card:after{content:"";position:absolute;width:110px;height:110px;border:1px solid #c9a96a18;border-radius:50%;right:-55px;bottom:-60px;box-shadow:0 0 0 14px #c9a96a08}
+.module-card-top{display:flex;justify-content:space-between;align-items:center}
+.module-number{font:800 11px Manrope;color:#9e8551}
+.module-tone{width:8px;height:8px;border-radius:50%;background:#c9a96a;box-shadow:0 0 0 5px #c9a96a18}
+.module-tone.blue{background:#6f91bd;box-shadow:0 0 0 5px #6f91bd18}
+.module-tone.green{background:#6b9a83;box-shadow:0 0 0 5px #6b9a8318}
+.module-card-tag{display:block;margin-top:18px;font-size:7px;font-weight:800;letter-spacing:1.3px;color:#a18b5c}
+.module-card h3{font:750 15px Manrope;color:#24334a;margin:6px 0}
+.module-card p{font-size:10px;line-height:1.6;color:#8490a0;max-width:290px}
+.module-card-rule{display:block;width:28px;height:2px;background:#c9a96a;margin-top:15px}
+.module-note{display:flex;align-items:flex-start;gap:11px;padding:13px 15px;margin-top:15px;border:1px solid #e9e4d7;border-radius:9px;background:#fbf9f4;color:#7e735c}
+.module-note-icon{width:18px;height:18px;display:grid;place-items:center;border:1px solid #d9c99f;border-radius:50%;font-size:10px;flex-shrink:0}
+.module-note p{font-size:9px;line-height:1.65}.module-note strong{color:#65583e}
+.module-bottomline{display:flex;justify-content:space-between;gap:10px;padding:15px 2px 0;font-size:7px;letter-spacing:1.15px;color:#a3adba}
+.module-fideles .module-art,.module-familles .module-art{border-color:#b9c9d5}.module-offrandes .module-art{border-color:#d5bd83}.module-activites .module-art{border-color:#9cb9b1}
+@media(max-width:760px){.module-banner{min-height:225px;padding:23px 20px}.module-banner h2{font-size:25px;max-width:290px}.module-banner p{max-width:270px}.module-art{right:-58px;width:155px;height:155px;opacity:.65}.art-monogram{font-size:45px}.module-cards{grid-template-columns:1fr;gap:9px}.module-card{min-height:135px}.module-section-head{align-items:flex-start;flex-direction:column}.module-bottomline{flex-direction:column;gap:5px}}
