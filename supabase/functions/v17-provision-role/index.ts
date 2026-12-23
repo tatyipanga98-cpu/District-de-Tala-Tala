@@ -54,54 +54,17 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: target, error: targetError } = await admin.auth.admin.getUserById(targetId);
-  if (targetError || !target.user) return reply({ error: "Compte cible introuvable." }, 404, headers);
-  if (communityId) {
-    const { data: community, error } = await admin.from("communities").select("id").eq("id", communityId).maybeSingle();
-    if (error || !community) return reply({ error: "Communauté inconnue." }, 400, headers);
-  }
-
-  if (action === "grant") {
-    const { data: existing, error: lookupError } = await admin.from("v17_user_roles")
-      .select("id").eq("user_id", targetId).eq("role_code", role).eq("active", true).maybeSingle();
-    if (lookupError) return reply({ error: "Vérification du mandat impossible." }, 500, headers);
-    if (!existing) {
-      const { error } = await admin.from("v17_user_roles").insert({ user_id: targetId, role_code: role, created_by: authData.user.id });
-      if (error) return reply({ error: "Attribution du rôle refusée." }, 500, headers);
-    }
-    if (role === "community_registrar") {
-      const { data: assignment, error: assignmentLookup } = await admin.from("v17_community_assignments")
-        .select("id").eq("user_id", targetId).eq("community_id", communityId).eq("assignment_code", role).eq("active", true).maybeSingle();
-      if (assignmentLookup) return reply({ error: "Vérification de l'affectation impossible." }, 500, headers);
-      if (!assignment) {
-        const { error } = await admin.from("v17_community_assignments").insert({
-          user_id: targetId, community_id: communityId, assignment_code: role, created_by: authData.user.id,
-        });
-        if (error) {
-          await admin.from("v17_user_roles").update({ active: false, valid_until: new Date().toISOString() })
-            .eq("user_id", targetId).eq("role_code", role).eq("active", true);
-          return reply({ error: "Affectation communautaire refusée ; attribution annulée." }, 500, headers);
-        }
-      }
-    }
-  } else {
-    let q = admin.from("v17_user_roles").update({ active: false, valid_until: new Date().toISOString() })
-      .eq("user_id", targetId).eq("role_code", role).eq("active", true);
-    const { error } = await q;
-    if (error) return reply({ error: "Révocation du rôle impossible." }, 500, headers);
-    if (role === "community_registrar") {
-      let aq = admin.from("v17_community_assignments").update({ active: false, valid_until: new Date().toISOString() })
-        .eq("user_id", targetId).eq("assignment_code", role).eq("active", true);
-      if (communityId) aq = aq.eq("community_id", communityId);
-      const { error: assignmentError } = await aq;
-      if (assignmentError) return reply({ error: "Rôle révoqué, mais l'affectation nécessite une vérification." }, 500, headers);
-    }
-  }
-
-  const { error: auditError } = await admin.from("v17_audit_log").insert({
-    actor_id: authData.user.id, action: action === "grant" ? "role_granted" : "role_revoked",
-    target_user_id: targetId, role_code: role, community_id: communityId,
+  const { error: changeError } = await admin.rpc("v17_apply_role_change", {
+    p_action: action,
+    p_actor_id: authData.user.id,
+    p_target_user_id: targetId,
+    p_role_code: role,
+    p_community_id: communityId,
   });
-  if (auditError) return reply({ error: "Action exécutée mais journal non écrit : intervention requise." }, 500, headers);
+  if (changeError) {
+    const knownValidation = ["Invalid action", "Invalid role", "Invalid community scope", "Unknown actor or target user", "Unknown community"];
+    const isValidation = knownValidation.some(message => changeError.message.includes(message));
+    return reply({ error: isValidation ? "Les paramètres du mandat sont invalides." : "Modification du mandat impossible ; aucune modification partielle n'a été conservée." }, isValidation ? 400 : 500, headers);
+  }
   return reply({ ok: true, action, user_id: targetId, role_code: role, community_id: communityId }, 200, headers);
 });
