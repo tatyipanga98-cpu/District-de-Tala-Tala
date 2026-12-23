@@ -39,6 +39,7 @@ jobs:
           done < <(find js -type f -name '*.js' -print0)
           node --check config.js
           node --check sw.js
+          node --check V17/prototype/operation.js
 
       - name: Install test dependencies
         run: |
@@ -81,6 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
+          test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
           grep -q "local/test database first" supabase/migrations/20261223000100_v17_shared_project_core.sql
           test -f V17/DECISION-COHABITATION-SUPABASE-FREE.md
           grep -q "aucune modification de la base active" V17/DECISION-COHABITATION-SUPABASE-FREE.md
@@ -134,7 +136,10 @@ jobs:
       - name: Apply V17 migration to ephemeral PostgreSQL
         env:
           PGPASSWORD: postgres
-        run: psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
+        run: |
+          set -euo pipefail
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000100_v17_shared_project_core.sql
+          psql -v ON_ERROR_STOP=1 -h localhost -U postgres -d tala_test -f supabase/migrations/20261223000200_v17_atomic_role_provisioning.sql
 
       - name: Run multi-community RLS integration tests
         env:
