@@ -197,9 +197,11 @@ async function renderActivities(){
  state.activities=await api("/rest/v1/v17_activities?select=id,community_id,title,activity_type,activity_date,start_time,end_time,location,status&order=activity_date.desc"+filter);
  const p=panel("Calendrier des activités","Les activités du district sont visibles aux comptes autorisés en lecture agrégée.");
  const bar=node("div","toolbar");if(canAdmin()||canCommunity())bar.append(actionButton("＋ Ajouter une activité",()=>activityForm()));p.append(bar);
- p.append(table(["Date","Activité","Type","Lieu","Communauté","État"],state.activities.map(x=>[x.activity_date,x.title,x.activity_type,x.location||"—",state.communities.find(c=>c.id===x.community_id)?.name||"District",x.status])));
+ p.append(table(["Date","Activité","Type","Lieu","Communauté","État",""],state.activities.map(x=>[x.activity_date,x.title,x.activity_type,x.location||"—",state.communities.find(c=>c.id===x.community_id)?.name||"District",x.status,""])));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const item=state.activities[i],cell=tr.lastElementChild;cell.replaceChildren();if((canAdmin()||canCommunity())&&item.status==="planned"){cell.append(actionButton("Marquer réalisée",()=>updateActivity(item,"completed")));cell.append(actionButton("Annuler",()=>updateActivity(item,"cancelled"),"action danger"));}});
  $("content").append(p);
 }
+async function updateActivity(item,status){try{await api("/rest/v1/v17_activities?id=eq."+item.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status})});toast("État de l’activité mis à jour.");await renderActivities();}catch(e){toast(e.message);}}
 async function activityForm(){
  const p=panel("Nouvelle activité","Les activités sans communauté sont réservées à l’administration technique.");
  const form=document.createElement("form");form.className="form-grid";
@@ -216,9 +218,11 @@ async function renderOfferings(){
  state.offerings=await api("/rest/v1/v17_offerings?select=id,community_id,offering_date,offering_type,amount_cdf,amount_usd,status&order=offering_date.desc"+filter);
  const p=panel("Registre des offrandes","Aucune dépense, dette ou opération de caisse générale n’est enregistrée ici.");
  const bar=node("div","toolbar");if(canAdmin()||canCommunity())bar.append(actionButton("＋ Enregistrer une offrande",()=>offeringForm()));p.append(bar);
- p.append(table(["Date","Communauté","Nature","Montant CDF","Montant USD","État"],state.offerings.map(x=>[x.offering_date,state.communities.find(c=>c.id===x.community_id)?.name||"—",x.offering_type,Number(x.amount_cdf).toLocaleString("fr-FR"),Number(x.amount_usd).toLocaleString("en-US"),x.status])));
+ p.append(table(["Date","Communauté","Nature","Montant CDF","Montant USD","État",""],state.offerings.map(x=>[x.offering_date,state.communities.find(c=>c.id===x.community_id)?.name||"—",x.offering_type,Number(x.amount_cdf).toLocaleString("fr-FR"),Number(x.amount_usd).toLocaleString("en-US"),x.status,""])));
+ p.querySelectorAll("tbody tr").forEach((tr,i)=>{const item=state.offerings[i],cell=tr.lastElementChild;cell.replaceChildren();if(item.status==="draft"&&(canAdmin()||canCommunity()))cell.append(actionButton("Soumettre",()=>updateOffering(item,"submitted")));if(item.status==="submitted"&&canAdmin())cell.append(actionButton("Valider",()=>updateOffering(item,"validated")));});
  $("content").append(p);
 }
+async function updateOffering(item,status){try{await api("/rest/v1/v17_offerings?id=eq."+item.id,{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status})});toast(status==="validated"?"Offrande validée.":"Offrande soumise.");await renderOfferings();}catch(e){toast(e.message);}}
 async function offeringForm(){
  const p=panel("Enregistrer une offrande","Saisissez un montant dans au moins une devise.");
  const form=document.createElement("form");form.className="form-grid";
