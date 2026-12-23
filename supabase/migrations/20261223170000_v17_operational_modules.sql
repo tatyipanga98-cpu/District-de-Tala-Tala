@@ -691,7 +691,7 @@ create table public.v17_commission_members (
   id uuid primary key default gen_random_uuid(),
   commission_id uuid not null references public.v17_commissions(id) on delete restrict,
   user_id uuid not null references auth.users(id) on delete restrict,
-  member_function text not null check (member_function in ('responsable','membre')),
+  member_function text not null default 'membre' check (member_function='membre'),
   active boolean not null default true,
   valid_from timestamptz not null default now(),
   valid_until timestamptz,
