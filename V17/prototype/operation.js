@@ -14,7 +14,12 @@
     headers.set("apikey", key);
     if (withSession && state.token) headers.set("Authorization", "Bearer "+state.token);
     if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type","application/json");
-    const response = await fetch(base+path,{...options,headers,cache:"no-store"});
+    let response = await fetch(base+path,{...options,headers,cache:"no-store"});
+    if (response.status === 401 && withSession && state.refresh) {
+      await refreshSession();
+      headers.set("Authorization", "Bearer "+state.token);
+      response = await fetch(base+path,{...options,headers,cache:"no-store"});
+    }
     const raw = await response.text(); let data=null;
     try { data=raw ? JSON.parse(raw) : null; } catch { data=raw; }
     if (!response.ok) {
@@ -23,7 +28,7 @@
     return data;
   }
   async function login(email,password) {
-    const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});
+    const data=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},false);
     if (!data?.access_token || !data?.user?.id) throw new Error("Réponse d’authentification incomplète.");
     state.token=data.access_token; state.refresh=data.refresh_token; state.user=data.user;
     sessionStorage.setItem(sessionKey,JSON.stringify({access_token:data.access_token,refresh_token:data.refresh_token,user:data.user}));
