@@ -64,7 +64,7 @@ function navItems(){
  if(canAdmin()||canCommunity())out.push(["directory","♙"],["families","⌂"]);
  if(canAdmin()||canCommunity()||state.roles.includes("district_reader"))out.push(["activities","▤"],["offerings","◇"],["archives","▣"]);
  if(canAdmin())out.push(["secretariat","✉"]);
- if(canCommission())out.push(["commissions","✳"]);
+ if(canCommission()||state.roles.includes("district_reader"))out.push(["commissions","✳"]);
  return out;
 }
 function renderNavigation(){
