@@ -58,7 +58,17 @@ set role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-1111-1111-111111111111"}',false);
 do $$ declare n int; begin
   select count(*) into n from public.v17_ministry_codes;
-  perform pg_temp.verdict('R1 référentiel : 10 ministères lisibles', n = 10);
+  perform pg_temp.verdict('R1 référentiel : 12 ministères lisibles', n = 12);
+end $$;
+do $$ declare n int; begin
+  select count(*) into n from public.v17_ministry_codes where code in ('pasteur','sous_diacre');
+  perform pg_temp.verdict('R2 codes retirés absents (pasteur, sous_diacre)', n = 0);
+  select count(*) into n from public.v17_ministry_codes
+    where code in ('ancien_district','apotre_district','berger') and active_in_district;
+  perform pg_temp.verdict('R3 apôtre de district et berger présents et actifs', n = 2);
+  select count(*) into n from public.v17_ministry_codes
+    where code in ('ancien_district','evangeliste_district') and not active_in_district;
+  perform pg_temp.verdict('R4 ancien et évangéliste de district marqués non actifs à Tala-Tala', n = 2);
 end $$;
 reset role;
 
@@ -80,7 +90,7 @@ set role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-1111-1111-111111111111"}',false);
 do $$ declare n int; begin
   insert into public.v17_ministers (person_id, ministry_code, community_id, ordained_on, created_by)
-    values (current_setting('test.p_a')::uuid, 'pasteur', current_setting('test.c_makambo_1')::uuid, '2010-05-01', '11111111-1111-1111-1111-111111111111');
+    values (current_setting('test.p_a')::uuid, 'berger', current_setting('test.c_makambo_1')::uuid, '2010-05-01', '11111111-1111-1111-1111-111111111111');
   select count(*) into n from public.v17_ministers;
   perform pg_temp.verdict('M1 responsable enregistre un ministre dans sa communauté', n = 1);
 end $$;
