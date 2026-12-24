@@ -1,7 +1,0 @@
--- OBSOLETE DESIGN DRAFT — DO NOT EXECUTE.
--- This earlier SQL proposal has been superseded by:
--- supabase/migrations/20261223000100_v17_shared_project_core.sql
--- The migration is itself a candidate only and MUST be tested locally first.
--- Shared-project architecture: V17/DECISION-COHABITATION-SUPABASE-FREE.md
--- Do not run this file against production. It is retained only as a historical
--- design artifact; use the versioned migration path for future review.
