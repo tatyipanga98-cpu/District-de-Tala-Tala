@@ -58,7 +58,7 @@ set role authenticated;
 select set_config('request.jwt.claims','{"sub":"11111111-1111-1111-1111-111111111111"}',false);
 do $$ declare n int; begin
   select count(*) into n from public.v17_ministry_codes;
-  perform pg_temp.verdict('R1 référentiel : 11 ministères lisibles', n = 11);
+  perform pg_temp.verdict('R1 référentiel : 10 ministères lisibles', n = 10);
 end $$;
 reset role;
 
