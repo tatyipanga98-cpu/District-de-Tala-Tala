@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>V17 · Membres et serviteurs · District de Tala-Tala</title>
+<style>
+  :root { --ink:#101b35; --muted:#5b6478; --line:#e3e0d8; --bg:#f6f5f2; --card:#fff; --gold:#b8892b; --err:#a11; --ok:#17663a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header.top { background:var(--ink); color:#fff; padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+  nav a { color:#e8dcc0; text-decoration:none; margin-right:14px; font-size:.95rem; }
+  nav a[aria-current="page"] { color:#fff; border-bottom:2px solid var(--gold); padding-bottom:2px; }
+  main { max-width:1080px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:1.45rem; margin:0 0 4px; } h2 { font-size:1.1rem; margin:22px 0 10px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:.95rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; overflow-x:auto; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .kpi b { display:block; font-size:1.6rem; font-family:Georgia,serif; } .kpi span { color:var(--muted); font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; font-size:.93rem; }
+  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:.85rem; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; align-items:center; }
+  input, select { padding:9px 10px; font:inherit; border:1px solid #c5c1b6; border-radius:7px; background:#fff; min-width:200px; }
+  label { display:block; font-size:.88rem; color:var(--muted); margin:12px 0 4px; }
+  button { font:inherit; padding:9px 14px; border-radius:7px; border:1px solid #8c8676; background:#fff; color:var(--ink); cursor:pointer; margin:6px 6px 0 0; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
+  .tabs button[aria-pressed="true"] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; background:#efeadb; font-size:.82rem; margin-right:4px; }
+  .pill.orph { background:#e6eef7; } .pill.dec { background:#eee; color:#555; } .pill.role { background:#fbf1d9; }
+  .muted { color:var(--muted); font-size:.9rem; } .err { color:var(--err); } .msg { min-height:1.3em; margin-top:10px; font-size:.92rem; }
+  .hidden { display:none !important; }
+  .group { margin-bottom:22px; }
+  .group h3 { font-size:1rem; margin:0 0 6px; border-bottom:2px solid var(--gold); display:inline-block; padding-bottom:2px; }
+  .auth { max-width:400px; margin:40px auto; }
+</style>
+</head>
+<body>
+<header class="top">
+  <strong>District de Tala-Tala · V17</strong>
+  <nav id="nav" class="hidden" aria-label="Navigation principale">
+    <a href="membres-v17.html" aria-current="page">Membres et serviteurs</a>
+    <a href="index-v17.html">Accueil V17</a>
+    <button id="logout" type="button" style="margin:0;background:transparent;color:#e8dcc0;border-color:#6c6a62">Se déconnecter</button>
+  </nav>
+</header>
+
+<main>
+  <section id="login-view" class="auth hidden" aria-labelledby="login-title">
+    <div class="card">
+      <h1 id="login-title">Se connecter</h1>
+      <p class="sub">Utilisez le compte nominatif qui vous a été attribué dans l’application du district.</p>
+      <form id="login-form" novalidate>
+        <label for="email">Adresse e-mail</label>
+        <input id="email" type="email" autocomplete="username" required style="width:100%">
+        <label for="password">Mot de passe</label>
+        <input id="password" type="password" autocomplete="current-password" required style="width:100%">
+        <button class="primary" type="submit" id="login-submit">Se connecter</button>
+      </form>
+      <div id="login-msg" class="msg" role="status"></div>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <h1>Membres et serviteurs</h1>
+    <p class="sub" id="who"></p>
+
+    <div class="toolbar tabs" role="group" aria-label="Vues">
+      <button type="button" data-tab="tableau" aria-pressed="true">Tableau de bord</button>
+      <button type="button" data-tab="serviteurs" aria-pressed="false">Serviteurs</button>
+      <button type="button" data-tab="membres" aria-pressed="false">Répertoire des membres</button>
+    </div>
+
+    <div class="toolbar">
+      <select id="f-com" aria-label="Filtrer par communauté"><option value="">Toutes les communautés</option></select>
+      <input id="q" type="search" placeholder="Rechercher un nom…" aria-label="Rechercher un nom">
+    </div>
+
+    <div id="view-tableau">
+      <div class="kpis" id="kpis"></div>
+      <div class="card" style="padding:0"><table>
+        <thead><tr><th>Communauté</th><th class="num">Serviteurs en fonction</th><th class="num">Membres</th><th class="num">Orphelins</th><th class="num">Décédés</th></tr></thead>
+        <tbody id="tab-body"></tbody>
+      </table></div>
+    </div>
+
+    <div id="view-serviteurs" class="hidden"><div id="serv-body"></div></div>
+    <div id="view-membres" class="hidden"><div id="mem-body"></div></div>
+
+    <div id="page-msg" class="msg" role="status"></div>
+  </section>
+</main>
+
+<script src="config-v17.js"></script>
+<script src="membres-v17.js" defer></script>
+</body>
+</html>
