@@ -1322,3 +1322,26 @@ input::placeholder, textarea::placeholder { color: var(--muted); font-style: ita
 select:required:invalid { color: var(--muted); font-style: italic; }
 select:required:valid { font-style: normal; }
 select option { color: var(--ink); font-style: normal; }
+
+/* ---------- Extension V17 : écran Membres (js/membres.js) ---------- */
+.membres .toolbar { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:center; }
+.membres .toolbar .input, .membres .toolbar input, .membres .toolbar select { flex:1 1 180px; min-width:0; }
+.membres .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:12px; }
+.membres .kpi { background:var(--card); border:1px solid var(--line); border-radius:var(--r,10px); padding:12px; }
+.membres .kpi b { display:block; font-size:1.5rem; color:var(--ink); }
+.membres .kpi span { color:var(--muted); font-size:.85rem; }
+.membres .group { margin-bottom:18px; }
+.membres .group h3 { font-size:1rem; margin:0 0 6px; color:var(--ink); }
+.membres table { width:100%; border-collapse:collapse; font-size:.92rem; }
+.membres th, .membres td { text-align:left; padding:8px; border-bottom:1px solid var(--line); vertical-align:top; }
+.membres th { color:var(--muted); font-weight:600; font-size:.84rem; }
+.membres td.num, .membres th.num { text-align:right; font-variant-numeric:tabular-nums; }
+.membres .input { width:100%; padding:9px 10px; font:inherit; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); }
+.membres .field { display:block; margin:10px 0; }
+.membres .field span { display:block; color:var(--muted); font-size:.86rem; margin-bottom:4px; }
+.membres .pill { display:inline-block; padding:2px 9px; border-radius:99px; background:var(--card-tint,#efeadb); font-size:.8rem; margin:0 4px 4px 0; }
+.membres .pill.orph { background:var(--info-bg,#e6eef7); }
+.membres .pill.dec { background:var(--line); color:var(--muted); }
+.membres .pill.role { background:var(--gold-light,#fbf1d9); }
+.membres .notice { background:var(--card-tint,#fbf7ec); border:1px solid var(--line); border-radius:8px; padding:12px; }
+.membres .err { color:var(--bad,#a11); }

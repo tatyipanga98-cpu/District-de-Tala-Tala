@@ -93,6 +93,7 @@
     form: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     review: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>',
     stats: '<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>',
+    membres: '<circle cx="9" cy="8" r="3"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M16 5.5a2.5 2.5 0 0 1 0 5M18 14.5c1.8.6 2.8 2.3 3 5"/>',
     accounts: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M17 7.5a3 3 0 0 1 0 6M18.5 14.5c2 .7 3 2.5 3.2 5"/>'
   };
   function navIcon(name) {
@@ -108,6 +109,7 @@
       items = [["home", "Accueil"], ["reports", "Activités"], ["form", "Nouvelle"]];
       if (isCommission() || isAdmin()) items.push(["review", "Contrôle"]);
       items.push(["stats", "Statistiques"]);
+      if (isAdmin() || isCommunity()) items.push(["membres", "Membres"]);
     }
     if (!isObserver()) items.push(["account", "Compte"]);
     return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(function (it) {
@@ -1186,6 +1188,15 @@
     ]);
   }
 
+  /* ---------- Membres (extension V17, module js/membres.js) ---------- */
+  function membresScreen() {
+    var content = window.TTMembres ? window.TTMembres.build({
+      h: h, A: A, TT: TT, D: D, isAdmin: isAdmin(), communities: D.communities,
+      userId: A.user() && A.user().id
+    }) : h("p", { class: "notice", text: "Le module Membres n'est pas chargé. Rechargez la page." });
+    shell([content]);
+  }
+
   /* ---------- Rendu ---------- */
   function render() {
     if (!D.profile) return;
@@ -1198,6 +1209,7 @@
       case "stats": return statsScreen();
       case "accounts": if (isAdmin()) return accountsScreen(); break;
       case "account": return accountScreen();
+      case "membres": if (isAdmin() || isCommunity()) return membresScreen(); break;
     }
     homeScreen();
   }
