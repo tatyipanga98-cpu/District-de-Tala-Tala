@@ -1,0 +1,8 @@
+tests
+tools
+migrations
+supabase
+V17
+.github
+netlify.toml
+*.txt
