@@ -14,11 +14,14 @@
   function fmt(d) { return d ? new Date(d + "T00:00:00").toLocaleDateString("fr-FR") : ""; }
   function fullName(p) { return p ? [p.nom, p.postnom, p.prenom].filter(Boolean).join(" ") : ""; }
 
+  function initials(p) { return ((p.nom || "").charAt(0) + ((p.prenom || p.postnom || "").charAt(0))).toUpperCase() || "?"; }
+
   M.build = function (ctx) {
     var h = ctx.h, A = ctx.A, TT = ctx.TT, D = ctx.D;
     var isAdmin = ctx.isAdmin;
     var myCom = D.profile && D.profile.community_id;
     var st = { tab: "tableau", q: "", com: "", data: null, detail: null, mode: null };
+    var results = null;
     var box = h("div", { class: "membres" }, h("p", { class: "muted", text: "Chargement…" }));
 
     function communityName(id) { var c = (ctx.communities || []).find(function (x) { return x.id === id; }); return c ? c.name : "—"; }
@@ -40,20 +43,41 @@
       }
     }
 
+    function avatar(p, extra) {
+      var kind = p.date_deces ? " is-dec" : p.categorie === "orphelin" ? " is-orph" : activeMinister(p.id) ? " is-min" : "";
+      return h("span", { class: "avatar" + kind + (extra || ""), "aria-hidden": "true", text: initials(p) });
+    }
+    function personCard(p, subtitle, tags) {
+      return h("button", { type: "button", class: "person" + (p.date_deces ? " is-dec" : ""), onclick: function () { openDetail(p.id); } },
+        avatar(p),
+        h("span", { class: "who" }, h("b", { text: fullName(p) }), subtitle ? h("small", { text: subtitle }) : null, tags && tags.length ? h("span", { class: "tags" }, tags) : null),
+        h("span", { class: "chev", "aria-hidden": "true", text: "›" }));
+    }
+    function groupBlock(name, count, label, cards) {
+      return h("section", { class: "group" }, h("h3", {}, h("span", { text: name }), h("em", { text: count + " " + label + (count > 1 ? "s" : "") })),
+        h("div", { class: "people" }, cards));
+    }
+    function hero() {
+      return h("header", { class: "m-hero" },
+        h("p", { class: "eyebrow", text: "District de Tala-Tala" }),
+        h("h2", { text: "Membres et serviteurs" }),
+        h("p", { class: "sub", text: isAdmin ? "Vue d'ensemble du district" : "Communauté " + communityName(myCom) }));
+    }
+
     function tabs() {
       var names = [["tableau", "Tableau"], ["serviteurs", "Serviteurs"], ["membres", "Membres"]];
-      return h("div", { class: "toolbar", role: "group", "aria-label": "Vues des membres" }, names.map(function (t) {
-        return h("button", { type: "button", class: "btn small" + (st.tab === t[0] ? " primary" : ""), "aria-pressed": String(st.tab === t[0]), text: t[1],
+      return h("div", { class: "segmented", role: "group", "aria-label": "Vues des membres" }, names.map(function (t) {
+        return h("button", { type: "button", class: st.tab === t[0] ? "on" : "", "aria-pressed": String(st.tab === t[0]), text: t[1],
           onclick: function () { st.tab = t[0]; st.detail = null; st.mode = null; draw(); } });
       }));
     }
 
     function filters() {
-      var sel = h("select", { "aria-label": "Communauté", onchange: function (e) { st.com = e.target.value; draw(); } },
+      var sel = h("select", { "aria-label": "Communauté", onchange: function (e) { st.com = e.target.value; refresh(); } },
         h("option", { value: "", text: "Toutes les communautés" }),
         (ctx.communities || []).map(function (c) { return h("option", { value: c.id, text: c.name, selected: c.id === st.com ? "selected" : null }); }));
       var q = h("input", { type: "search", placeholder: "Rechercher un nom…", value: st.q, "aria-label": "Rechercher un nom",
-        oninput: function (e) { st.q = e.target.value; draw(); } });
+        oninput: function (e) { st.q = e.target.value; refresh(); } });
       return h("div", { class: "toolbar" }, sel, q);
     }
 
@@ -62,23 +86,26 @@
 
     function viewTableau() {
       var people = st.data.people;
-      var rows = (ctx.communities || []).filter(function (c) { return inCom(c.id); }).map(function (c) {
+      var rows = (ctx.communities || []).filter(function (c) { return isAdmin || c.id === myCom; }).map(function (c) {
         var mine = people.filter(function (p) { return p.community_id === c.id; });
-        return { name: c.name,
-          serv: st.data.ministers.filter(function (m) { return m.community_id === c.id && !byId(m.person_id).date_deces; }).length,
-          mem: mine.filter(function (p) { return p.categorie === "membre" && !p.date_deces; }).length,
-          orph: mine.filter(function (p) { return p.categorie === "orphelin" && !p.date_deces; }).length,
-          dec: mine.filter(function (p) { return p.date_deces; }).length };
+        var alive = mine.filter(function (p) { return !p.date_deces; });
+        var serv = alive.filter(function (p) { return activeMinister(p.id); }).length;
+        var orph = alive.filter(function (p) { return p.categorie === "orphelin"; }).length;
+        return { id: c.id, name: c.name, total: alive.length, serv: serv, orph: orph, other: alive.filter(function (p) { return p.categorie !== "orphelin" && !activeMinister(p.id); }).length, dec: mine.length - alive.length };
       });
-      var tot = rows.reduce(function (a, r) { return { serv: a.serv + r.serv, mem: a.mem + r.mem, orph: a.orph + r.orph, dec: a.dec + r.dec }; }, { serv: 0, mem: 0, orph: 0, dec: 0 });
-      function kpi(n, label) { return h("div", { class: "kpi" }, h("b", { text: String(n) }), h("span", { text: label })); }
+      var tot = rows.reduce(function (a, r) { return { total: a.total + r.total, serv: a.serv + r.serv, orph: a.orph + r.orph, dec: a.dec + r.dec }; }, { total: 0, serv: 0, orph: 0, dec: 0 });
+      var max = Math.max.apply(null, rows.map(function (r) { return r.total; }).concat([1]));
+      function kpi(n, label, kind) { return h("div", { class: "kpi " + kind }, h("b", { text: String(n) }), h("span", { text: label })); }
+      function seg(n, kind) { var el = h("i", { class: kind }); el.style.width = (n / max * 100) + "%"; return el; }
       return [
-        h("div", { class: "kpis" }, kpi(tot.serv, "Serviteurs en fonction"), kpi(tot.mem, "Membres"), kpi(tot.orph, "Orphelins"), kpi(tot.dec, "Décès enregistrés")),
-        h("div", { class: "card", style: "padding:0;overflow-x:auto" }, h("table", {},
-          h("thead", {}, h("tr", {}, h("th", { text: "Communauté" }), h("th", { class: "num", text: "Serviteurs" }), h("th", { class: "num", text: "Membres" }), h("th", { class: "num", text: "Orphelins" }), h("th", { class: "num", text: "Décédés" }))),
-          h("tbody", {}, rows.map(function (r) {
-            return h("tr", {}, h("td", { text: r.name }), h("td", { class: "num", text: String(r.serv) }), h("td", { class: "num", text: String(r.mem) }), h("td", { class: "num", text: String(r.orph) }), h("td", { class: "num", text: String(r.dec) }));
-          })))),
+        h("div", { class: "kpis" }, kpi(tot.total, "Personnes inscrites", "k-all"), kpi(tot.serv, "Serviteurs en fonction", "k-min"), kpi(tot.orph, "Orphelins", "k-orph"), kpi(tot.dec, "Décès enregistrés", "k-dec")),
+        h("div", { class: "legend" }, h("span", { class: "l-min", text: "Serviteurs" }), h("span", { class: "l-orph", text: "Orphelins" }), h("span", { class: "l-mem", text: "Autres membres" })),
+        h("div", { class: "coms" }, rows.map(function (r) {
+          return h("button", { type: "button", class: "com", onclick: function () { st.com = r.id; st.tab = "membres"; draw(); } },
+            h("span", { class: "com-head" }, h("b", { text: r.name }), h("strong", { text: String(r.total) })),
+            h("span", { class: "bar", "aria-hidden": "true" }, seg(r.serv, "s-min"), seg(r.orph, "s-orph"), seg(r.other, "s-mem")),
+            h("small", { text: r.serv + " serviteur(s) · " + r.orph + " orphelin(s) · " + r.other + " autre(s)" + (r.dec ? " · " + r.dec + " décès" : "") }));
+        }))
       ];
     }
 
@@ -89,16 +116,12 @@
         var items = list.filter(function (m) { return m.community_id === c.id; })
           .sort(function (a, b) { return (codeOrder[a.ministry_code] - codeOrder[b.ministry_code]) || fullName(byId(a.person_id)).localeCompare(fullName(byId(b.person_id))); });
         if (!items.length) return null;
-        return h("div", { class: "group" }, h("h3", { text: c.name + " · " + items.length + " serviteur(s)" }),
-          h("div", { class: "card", style: "padding:0;overflow-x:auto" }, h("table", {},
-            h("thead", {}, h("tr", {}, h("th", { text: "Nom" }), h("th", { text: "Ministère" }), h("th", { text: "Ordre" }), h("th", { text: "Téléphone" }), h("th", {}))),
-            h("tbody", {}, items.map(function (m) {
-              var p = byId(m.person_id); var code = st.data.codes.find(function (x) { return x.code === m.ministry_code; }) || {};
-              return h("tr", {}, h("td", { text: fullName(p) }), h("td", { text: codeLabel(m.ministry_code) }), h("td", { text: LEVEL[code.level] || "" }), h("td", { text: p.telephone || "" }),
-                h("td", {}, h("button", { type: "button", class: "btn small", text: "Ouvrir", onclick: function () { openDetail(p.id); } })));
-            })))));
+        return groupBlock(c.name, items.length, "serviteur", items.map(function (m) {
+          var p = byId(m.person_id); var code = st.data.codes.find(function (x) { return x.code === m.ministry_code; }) || {};
+          return personCard(p, p.telephone || "", [h("span", { class: "pill role", text: codeLabel(m.ministry_code) }), h("span", { class: "pill", text: LEVEL[code.level] || "" })]);
+        }));
       }).filter(Boolean);
-      return groups.length ? groups : [h("p", { class: "muted", text: "Aucun serviteur à afficher avec ces filtres." })];
+      return groups.length ? groups : [h("p", { class: "empty", text: "Aucun serviteur à afficher avec ces filtres." })];
     }
 
     function viewMembres() {
@@ -106,21 +129,17 @@
       var groups = (ctx.communities || []).filter(function (c) { return inCom(c.id); }).map(function (c) {
         var items = list.filter(function (p) { return p.community_id === c.id; });
         if (!items.length) return null;
-        return h("div", { class: "group" }, h("h3", { text: c.name + " · " + items.length + " personne(s)" }),
-          h("div", { class: "card", style: "padding:0;overflow-x:auto" }, h("table", {},
-            h("thead", {}, h("tr", {}, h("th", { text: "Nom" }), h("th", { text: "Catégorie" }), h("th", { text: "Âge" }), h("th", { text: "Situation" }), h("th", {}))),
-            h("tbody", {}, items.map(function (p) {
-              var tags = [];
-              if (p.categorie === "orphelin") tags.push(h("span", { class: "pill orph", text: "Orphelin" }));
-              if (p.date_deces) tags.push(h("span", { class: "pill dec", text: "Décédé le " + fmt(p.date_deces) }));
-              if (p.pere_id && byId(p.pere_id)) tags.push(h("span", { class: "pill", text: "Enfant de " + fullName(byId(p.pere_id)) }));
-              var mi = activeMinister(p.id); if (mi) tags.push(h("span", { class: "pill role", text: codeLabel(mi.ministry_code) }));
-              return h("tr", {}, h("td", { text: fullName(p) }), h("td", { text: CATEGORY[p.categorie] || p.categorie }), h("td", { text: p.age_declare ? String(p.age_declare) : "" }),
-                h("td", {}, tags), h("td", {}, h("button", { type: "button", class: "btn small", text: "Ouvrir", onclick: function () { openDetail(p.id); } })));
-            })))));
+        return groupBlock(c.name, items.length, "personne", items.map(function (p) {
+          var tags = [];
+          if (p.categorie === "orphelin") tags.push(h("span", { class: "pill orph", text: "Orphelin" }));
+          var mi = activeMinister(p.id); if (mi) tags.push(h("span", { class: "pill role", text: codeLabel(mi.ministry_code) }));
+          if (p.date_deces) tags.push(h("span", { class: "pill dec", text: "Décédé le " + fmt(p.date_deces) }));
+          var sub = [p.age_declare ? p.age_declare + " ans" : "", p.pere_id && byId(p.pere_id) ? "Enfant de " + fullName(byId(p.pere_id)) : ""].filter(Boolean).join(" · ");
+          return personCard(p, sub, tags);
+        }));
       }).filter(Boolean);
-      var add = (isAdmin || myCom) ? h("button", { type: "button", class: "btn primary", text: "Nouveau membre", onclick: function () { st.mode = { kind: "person", id: null }; draw(); } }) : null;
-      return [h("div", { class: "actions" }, add)].concat(groups.length ? groups : [h("p", { class: "muted", text: "Aucun membre à afficher avec ces filtres." })]);
+      var add = (isAdmin || myCom) ? h("button", { type: "button", class: "btn primary", text: "+ Nouveau membre", onclick: function () { st.mode = { kind: "person", id: null }; draw(); } }) : null;
+      return [h("div", { class: "actions" }, add)].concat(groups.length ? groups : [h("p", { class: "empty", text: "Aucun membre à afficher avec ces filtres." })]);
     }
 
     function openDetail(id) { st.detail = id; st.mode = null; draw(); }
@@ -231,7 +250,8 @@
       if (st.mode && st.mode.kind === "ministry") return [head, formMinistry(p)];
       if (st.mode && st.mode.kind === "sacraments") return [head, formSacrament(p)];
       return [head,
-        h("section", { class: "card" },
+        h("section", { class: "card profile" },
+          avatar(p, " big"),
           h("h2", { text: fullName(p) }),
           h("p", { class: "muted", text: communityName(p.community_id) + " · " + (CATEGORY[p.categorie] || "") + (p.age_declare ? " · " + p.age_declare + " ans" : "") }),
           p.date_deces ? h("p", { class: "pill dec", text: "Décédé le " + fmt(p.date_deces) }) : null,
@@ -244,10 +264,11 @@
           mi ? h("p", { text: codeLabel(mi.ministry_code) + (mi.ordained_on ? " · ordonné le " + fmt(mi.ordained_on) : "") + (mi.note ? " · " + mi.note : "") }) : h("p", { class: "muted", text: "Aucun ministère enregistré." }),
           editable && !p.date_deces ? h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "Changer le ministère", onclick: function () { st.mode = { kind: "ministry" }; draw(); } })) : null),
         h("section", { class: "card" }, h("h2", { text: "Historique religieux" }),
-          h("table", {}, h("tbody", {}, SACRAMENTS.map(function (sc) {
+          h("ol", { class: "timeline" }, SACRAMENTS.map(function (sc) {
             var s = sacs.find(function (x) { return x.sacrament === sc[0]; });
-            return h("tr", {}, h("td", { text: sc[1] }), h("td", { text: s && s.event_date ? fmt(s.event_date) : "Non renseigné" }), h("td", { text: s ? VERIF[s.verification_status] : "—" }));
-          }))),
+            return h("li", { class: s && s.event_date ? "done" : "" }, h("b", { text: sc[1] }),
+              h("span", { text: (s && s.event_date ? fmt(s.event_date) : "Date non renseignée") + (s ? " · " + VERIF[s.verification_status] : "") }));
+          })),
           editable ? h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "Saisir l'historique", onclick: function () { st.mode = { kind: "sacraments" }; draw(); } })) : null)];
     }
 
@@ -257,15 +278,25 @@
       return out;
     }
 
+    function refresh() {
+      if (!results) return draw();
+      var nodes = flat(st.tab === "serviteurs" ? viewServiteurs() : viewMembres());
+      results.replaceChildren.apply(results, nodes);
+    }
+
     function draw() {
       if (!st.data) return;
       var content;
+      results = null;
       if (st.mode && st.mode.kind === "person" && !st.detail) content = [formPerson(null)];
       else if (st.detail) content = viewDetail();
-      else if (st.tab === "serviteurs") content = [filters()].concat(viewServiteurs());
-      else if (st.tab === "membres") content = [filters()].concat(viewMembres());
-      else content = viewTableau();
-      var nodes = flat([h("div", { class: "title-row" }, h("h2", { text: "Membres et serviteurs" })), tabs(), content]);
+      else if (st.tab === "tableau") content = viewTableau();
+      else {
+        results = h("div", { class: "results" });
+        content = [filters(), results];
+        refresh();
+      }
+      var nodes = flat([hero(), tabs(), content]);
       box.replaceChildren.apply(box, nodes);
     }
 
