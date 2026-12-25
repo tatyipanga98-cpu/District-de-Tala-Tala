@@ -191,3 +191,33 @@ body main#main { padding-bottom:110px; }
 body .toast { bottom:calc(96px + env(safe-area-inset-bottom,0px)); }
 @media (prefers-reduced-motion:reduce) { nav.orbital .wheel, html body nav.orbital .petal { transition:none; } nav.orbital .orb::after { animation:none; } }
 @media print { html body nav.bottom.orbital { display:none; } }
+
+/* ===== Écran Membres : médaillons et constellation ===== */
+body .membres .m-head { text-align:center; margin:6px 0 4px; }
+body .membres .m-head h2 { margin:0; font-size:2.1rem; color:var(--head-ink); }
+body .membres .m-head p { margin:0; color:var(--muted); }
+body .membres .medals { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; margin:16px 0; }
+body .membres .medal { display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0; padding:0; background:none; border:0; cursor:pointer; color:var(--muted); font:600 .74rem var(--sans); }
+body .membres .medal b { display:grid; place-items:center; width:58px; height:58px; max-width:100%; border-radius:50%; font-size:1.3rem; font-weight:750; font-variant-numeric:tabular-nums; color:var(--head-ink); background:var(--card); border:1px solid var(--line); box-shadow:var(--lift); transition:transform .25s cubic-bezier(.2,1.4,.3,1); }
+body .membres .medal.on { color:var(--ink); }
+body .membres .medal.on b { color:#fff; border:2px solid var(--flame); background:radial-gradient(circle at 35% 28%, #3d74ff, #0b22a0 55%, #050c3d); box-shadow:0 0 0 4px rgba(255,199,95,.22), 0 0 26px rgba(18,160,240,.6); transform:translateY(-3px) scale(1.07); }
+body .membres .chips { display:flex; gap:6px; width:100%; overflow-x:auto; padding:2px 0 4px; scrollbar-width:none; }
+body .membres .chips button { flex:0 0 auto; min-height:40px; padding:8px 14px; border-radius:99px; cursor:pointer; font:600 .86rem var(--sans); color:var(--ink-2); background:var(--card); border:1px solid var(--line); }
+body .membres .chips button.on { color:#fff; border-color:transparent; background:var(--grad-brand); }
+body .membres .toolbar input { flex:1 1 100%; min-height:46px; }
+body .membres .sky-card { margin-bottom:14px; padding:14px 8px 12px; text-align:center; border-radius:26px; background:radial-gradient(60% 50% at 50% 48%, rgba(26,86,220,.85), transparent 75%), linear-gradient(170deg,#030828 5%,#081560 60%,#0b22a0); box-shadow:0 26px 44px -28px rgba(5,12,61,.9); }
+body .membres .sky-card p { margin:6px 0 0; color:rgba(255,255,255,.75); font-size:.86rem; }
+.galaxy { display:block; width:100%; max-width:460px; margin:0 auto; overflow:visible; font-family:var(--sans); }
+.galaxy .ring { fill:none; stroke:rgba(190,220,255,.2); stroke-dasharray:2 6; }
+.galaxy .thread { stroke:rgba(143,208,255,.4); }
+.galaxy .orb-com { cursor:pointer; animation:ignite .7s ease-out both; }
+.galaxy .disc { fill:#1d3fc4; stroke:#8fd0ff; stroke-width:1.5; filter:drop-shadow(0 0 8px rgba(18,160,240,.85)); }
+.galaxy .orb-com:hover .disc, .galaxy .orb-com:focus-visible .disc { fill:var(--flame); stroke:#fff4d8; }
+.galaxy .orb-com:hover .num, .galaxy .orb-com:focus-visible .num { fill:#1c1300; }
+.galaxy .num { fill:#fff; font-size:14px; font-weight:750; }
+.galaxy .name { fill:#dbe6ff; font-size:13px; font-weight:600; }
+.galaxy .core { fill:#fff; filter:drop-shadow(0 0 18px rgba(143,208,255,.9)); }
+.galaxy .total { fill:#0b22a0; font-size:30px; font-weight:800; }
+.galaxy .cap { fill:#5b648c; font-size:11px; }
+.galaxy .g1{animation-delay:.08s}.galaxy .g2{animation-delay:.16s}.galaxy .g3{animation-delay:.24s}.galaxy .g4{animation-delay:.32s}.galaxy .g5{animation-delay:.4s}.galaxy .g6{animation-delay:.48s}.galaxy .g7{animation-delay:.56s}
+@media (prefers-reduced-motion:reduce) { .galaxy .orb-com { animation:none; } body .membres .medal b { transition:none; } }

@@ -58,27 +58,70 @@
         h("div", { class: "people" }, cards));
     }
     function hero() {
-      return h("header", { class: "m-hero" },
-        h("p", { class: "eyebrow", text: "District de Tala-Tala" }),
-        h("h2", { text: "Membres et serviteurs" }),
-        h("p", { class: "sub", text: isAdmin ? "Vue d'ensemble du district" : "Communauté " + communityName(myCom) }));
+      return h("header", { class: "m-head" },
+        h("h2", { text: "Membres" }),
+        h("p", { text: isAdmin ? "Les femmes et les hommes du district" : "Communauté " + communityName(myCom) }));
     }
 
+    /* Menu en médaillons : chaque vue montre son effectif. */
     function tabs() {
-      var names = [["tableau", "Tableau"], ["serviteurs", "Serviteurs"], ["membres", "Membres"], ["orphelins", "Orphelins"], ["completer", "À compléter"]];
-      return h("div", { class: "segmented", role: "group", "aria-label": "Vues des membres" }, names.map(function (t) {
-        return h("button", { type: "button", class: st.tab === t[0] ? "on" : "", "aria-pressed": String(st.tab === t[0]), text: t[1],
-          onclick: function () { st.tab = t[0]; st.detail = null; st.mode = null; draw(); } });
+      var scope = st.data.people.filter(function (p) { return inCom(p.community_id); });
+      var views = [
+        ["tableau", "Vue", "✦"],
+        ["serviteurs", "Serviteurs", st.data.ministers.filter(function (m) { var p = byId(m.person_id); return m.active !== false && p && !p.date_deces && inCom(m.community_id); }).length],
+        ["membres", "Membres", scope.length],
+        ["orphelins", "Orphelins", scope.filter(function (p) { return p.categorie === "orphelin"; }).length],
+        ["completer", "À compléter", scope.filter(function (p) { return !p.date_deces && missingSacraments(p).length; }).length]
+      ];
+      return h("div", { class: "medals", role: "group", "aria-label": "Vues des membres" }, views.map(function (t) {
+        var on = st.tab === t[0];
+        return h("button", { type: "button", class: "medal m-" + t[0] + (on ? " on" : ""), "aria-pressed": String(on),
+          onclick: function () { st.tab = t[0]; if (t[0] === "tableau") st.com = ""; st.detail = null; st.mode = null; draw(); } },
+          h("b", { text: String(t[2]) }), h("span", { text: t[1] }));
       }));
     }
 
     function filters() {
-      var sel = h("select", { "aria-label": "Communauté", onchange: function (e) { st.com = e.target.value; refresh(); } },
-        h("option", { value: "", text: "Toutes les communautés" }),
-        (ctx.communities || []).map(function (c) { return h("option", { value: c.id, text: c.name, selected: c.id === st.com ? "selected" : null }); }));
       var q = h("input", { type: "search", placeholder: "Rechercher un nom…", value: st.q, "aria-label": "Rechercher un nom",
         oninput: function (e) { st.q = e.target.value; refresh(); } });
-      return h("div", { class: "toolbar" }, sel, q);
+      var chips = !isAdmin ? null : h("div", { class: "chips", role: "group", "aria-label": "Communauté" },
+        [{ id: "", name: "Toutes" }].concat(ctx.communities || []).map(function (c) {
+          return h("button", { type: "button", class: st.com === c.id ? "on" : "", "aria-pressed": String(st.com === c.id), text: c.name,
+            onclick: function () { st.com = c.id; draw(); var on = box.querySelector(".chips .on"); if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest", inline: "center" }); } });
+        }));
+      return h("div", { class: "toolbar" }, q, chips);
+    }
+
+    /* Une lumière par communauté, d'autant plus grande qu'elle compte de personnes. */
+    function galaxy(rows, total) {
+      var NS = "http://www.w3.org/2000/svg";
+      function el(name, attrs, parent, text) {
+        var e = document.createElementNS(NS, name);
+        Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        if (text != null) e.textContent = text;
+        if (parent) parent.appendChild(e);
+        return e;
+      }
+      var svg = el("svg", { viewBox: "-200 -172 400 344", class: "galaxy", role: "group", "aria-label": "Effectifs par communauté" });
+      el("circle", { r: 104, class: "ring" }, svg);
+      var max = Math.max.apply(null, rows.map(function (r) { return r.total; }).concat([1]));
+      rows.forEach(function (r, i) {
+        var a = (i / rows.length) * 2 * Math.PI - Math.PI / 2, cos = Math.cos(a), sin = Math.sin(a), x = cos * 104, y = sin * 104;
+        var size = 10 + 14 * Math.sqrt(r.total / max);
+        function open() { st.com = r.id; st.tab = "membres"; draw(); }
+        var g = el("g", { class: "orb-com g" + i, role: "button", tabindex: "0", "aria-label": r.name + " : " + r.total + " personnes" }, svg);
+        g.addEventListener("click", open);
+        g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+        el("line", { x1: cos * 50, y1: sin * 50, x2: x, y2: y, class: "thread" }, g);
+        el("circle", { cx: x, cy: y, r: size, class: "disc" }, g);
+        el("text", { x: x, y: y + 5, "text-anchor": "middle", class: "num" }, g, r.total);
+        var side = Math.abs(cos) < 0.3 ? "middle" : cos > 0 ? "start" : "end";
+        el("text", { x: x + cos * (size + 5), y: y + sin * (size + 12) + 4, "text-anchor": side, class: "name" }, g, r.name);
+      });
+      el("circle", { r: 46, class: "core" }, svg);
+      el("text", { x: 0, y: 6, "text-anchor": "middle", class: "total" }, svg, total);
+      el("text", { x: 0, y: 24, "text-anchor": "middle", class: "cap" }, svg, "personnes");
+      return h("div", { class: "sky-card" }, svg, h("p", { text: "Touchez une communauté pour voir ses membres." }));
     }
 
     function inCom(c) { return !st.com || c === st.com; }
@@ -95,17 +138,17 @@
       });
       var tot = rows.reduce(function (a, r) { return { total: a.total + r.total, serv: a.serv + r.serv, orph: a.orph + r.orph, dec: a.dec + r.dec }; }, { total: 0, serv: 0, orph: 0, dec: 0 });
       var max = Math.max.apply(null, rows.map(function (r) { return r.total; }).concat([1]));
-      function kpi(n, label, kind) { return h("div", { class: "kpi " + kind }, h("b", { text: String(n) }), h("span", { text: label })); }
       function seg(n, kind) { var el = h("i", { class: kind }); el.style.width = (n / max * 100) + "%"; return el; }
       return [
-        h("div", { class: "kpis" }, kpi(tot.total, "Personnes inscrites", "k-all"), kpi(tot.serv, "Serviteurs en fonction", "k-min"), kpi(tot.orph, "Orphelins", "k-orph"), kpi(tot.dec, "Décès enregistrés", "k-dec")),
+        isAdmin ? galaxy(rows, tot.total) : null,
         h("div", { class: "legend" }, h("span", { class: "l-min", text: "Serviteurs" }), h("span", { class: "l-orph", text: "Orphelins" }), h("span", { class: "l-mem", text: "Autres membres" })),
         h("div", { class: "coms" }, rows.map(function (r) {
           return h("button", { type: "button", class: "com", onclick: function () { st.com = r.id; st.tab = "membres"; draw(); } },
             h("span", { class: "com-head" }, h("b", { text: r.name }), h("strong", { text: String(r.total) })),
             h("span", { class: "bar", "aria-hidden": "true" }, seg(r.serv, "s-min"), seg(r.orph, "s-orph"), seg(r.other, "s-mem")),
             h("small", { text: r.serv + " serviteur(s) · " + r.orph + " orphelin(s) · " + r.other + " autre(s)" + (r.dec ? " · " + r.dec + " décès" : "") }));
-        }))
+        })),
+        tot.dec ? h("p", { class: "muted", text: tot.dec + " décès enregistré(s), non comptés ci-dessus." }) : null
       ];
     }
 
