@@ -221,3 +221,37 @@ body .membres .sky-card p { margin:6px 0 0; color:rgba(255,255,255,.75); font-si
 .galaxy .cap { fill:#5b648c; font-size:11px; }
 .galaxy .g1{animation-delay:.08s}.galaxy .g2{animation-delay:.16s}.galaxy .g3{animation-delay:.24s}.galaxy .g4{animation-delay:.32s}.galaxy .g5{animation-delay:.4s}.galaxy .g6{animation-delay:.48s}.galaxy .g7{animation-delay:.56s}
 @media (prefers-reduced-motion:reduce) { .galaxy .orb-com { animation:none; } body .membres .medal b { transition:none; } }
+
+/* ===== Touches artistiques : un même langage de lumière sur tous les écrans ===== */
+/* Titres d'écran : centrés sur un filet de lumière */
+body main#main > .title-row { flex-direction:column; align-items:center; text-align:center; border:0; gap:10px; padding:6px 0 12px; }
+body main#main > .title-row h2 { font-size:2.15rem; line-height:1.15; color:var(--head-ink); margin:0; }
+body main#main > .title-row h2::after { content:""; display:block; width:150px; height:9px; margin:6px auto 0;
+  background:radial-gradient(circle, var(--flame) 0 3px, rgba(255,199,95,.35) 4px, transparent 5px), linear-gradient(90deg, transparent, var(--sky), transparent) center / 100% 1px no-repeat; }
+body .card { background-image:linear-gradient(90deg, transparent, var(--sky) 30%, var(--flame) 70%, transparent); background-repeat:no-repeat; background-size:100% 2px; }
+
+/* Fiches : chaque activité est une carte avec son médaillon */
+body .row-item.has-num { grid-template-columns:44px minmax(0,1fr) auto; column-gap:.7rem; align-items:center; margin:0 0 10px; padding:13px 12px; background:var(--card); border:1px solid var(--line); box-shadow:var(--lift); transition:transform .15s, border-color .15s; }
+body .row-item.has-num:hover { transform:translateY(-2px); border-color:var(--sky); }
+body .row-item .ri-num { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; font:700 .74rem var(--sans); color:#fff; background:radial-gradient(circle at 35% 28%, #3d74ff, #0b22a0 55%, #050c3d); box-shadow:0 0 0 3px rgba(18,160,240,.16), 0 0 16px rgba(18,160,240,.45); }
+
+/* Détail d'une fiche : un frontispice de nuit */
+body main#main > .back ~ .card > .title-row:first-child { margin:-4px -4px 14px; padding:20px 18px; border:0; border-radius:16px; color:#fff;
+  background:radial-gradient(80% 130% at 100% 0%, rgba(18,160,240,.7), transparent 60%), linear-gradient(150deg,#050c3d,#0b22a0); }
+body main#main > .back ~ .card > .title-row:first-child h2 { color:#fff; }
+body main#main > .back ~ .card > .title-row:first-child .muted { color:rgba(255,255,255,.8); }
+
+/* Saisie : les étapes sont des lumières numérotées */
+html:root body .step-no { display:inline-grid; place-items:center; width:38px; height:38px; border-radius:50%; font:750 1.05rem var(--sans); color:#1c1300; background:var(--flame); box-shadow:0 0 0 4px rgba(255,199,95,.22), 0 0 18px rgba(255,199,95,.65); }
+
+/* Compte : le médaillon de la personne */
+body .profile-card { text-align:center; }
+body .profile-card .medallion { display:grid; place-items:center; width:88px; height:88px; margin:6px auto 12px; border-radius:50%; font:400 2rem var(--serif); color:#fff; background:radial-gradient(circle at 35% 28%, #3d74ff, #0b22a0 55%, #050c3d); border:2px solid var(--flame); box-shadow:0 0 0 7px rgba(255,199,95,.16), 0 0 34px rgba(18,160,240,.55); }
+body .profile-card .actions { justify-content:center; }
+
+/* Graphiques et écrans vides */
+body .chart-legend, body .chart-legend li { font-variant-caps:normal; letter-spacing:0; }
+body .empty-state { position:relative; padding:34px 18px; border-radius:var(--r-lg); background:radial-gradient(60% 60% at 50% 20%, rgba(18,160,240,.16), transparent 70%), var(--card); border:1px solid var(--line); }
+@media (prefers-reduced-motion:reduce) { body .row-item.has-num { transition:none; } }
+@media print { body .card { background-image:none; } }
+body main#main * { font-variant-caps:normal !important; }

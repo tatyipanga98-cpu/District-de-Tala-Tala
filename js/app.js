@@ -1213,7 +1213,8 @@
     shell([
       h("div", { class: "title-row" }, h("h2", { text: "Compte" })),
       themeCard(),
-      h("section", { class: "card" },
+      h("section", { class: "card profile-card" },
+        h("span", { class: "medallion", "aria-hidden": "true", text: String(D.profile.display_name || "?").split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join("").toUpperCase() }),
         h("h3", { text: D.profile.display_name || "" }),
         h("p", { class: "muted", text: TT.ROLES[role()] || role() }),
         isAdmin() ? h("p", { class: "hint", text: "Créez les comptes et réinitialisez les mots de passe depuis l'écran Comptes." })
