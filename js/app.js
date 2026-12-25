@@ -188,7 +188,7 @@
       if (!navigator.onLine) { say("Une connexion Internet est nécessaire pour se connecter.", "bad"); return; }
       btn.disabled = true; say("");
       try {
-        if (mode === "login") { await A.signIn(email.value.trim(), pass.value); await startSession(); }
+        if (mode === "login") { await A.signIn(email.value.trim(), pass.value); await startSession(); if (window.TTPremium && D.profile && D.profile.active !== false && !document.querySelector(".auth")) window.TTPremium.welcome(greeting()); }
         else { await A.recover(email.value.trim()); say("Si cette adresse correspond à un compte, un lien de réinitialisation vient d'être envoyé. Ouvrez-le depuis ce téléphone.", "good"); btn.disabled = false; }
       } catch (e) { say(TT.friendly(e), "bad"); btn.disabled = false; }
     } },
@@ -199,9 +199,11 @@
       msg, btn,
       h("button", { class: "linklike", type: "button", onclick: function () { showLogin("", "", mode === "login" ? "recover" : "login"); }, text: mode === "login" ? "Mot de passe oublié ?" : "Retour à la connexion" }));
     var brandPanel = h("aside", { class: "auth-brand" },
-      h("img", { class: "login-logo", src: "icons/logo.png", alt: "Église Néo-Apostolique de la RDC-Ouest" }),
+      h("div", { class: "stage" }, window.TTPremium ? window.TTPremium.rays() : null,
+        h("img", { class: "login-logo", src: "icons/logo.png", alt: "Église Néo-Apostolique de la RDC-Ouest" })),
       h("h1", { text: "District de Tala-Tala" }),
-      h("p", { class: "place", text: "Champ apostolique de Kinshasa-Centre 2" }));
+      h("p", { class: "place", text: "Champ apostolique de Kinshasa-Centre 2" }),
+      h("p", { class: "motto", text: "Huit communautés, un seul district" }));
     TT.replaceAll(root, h("div", { class: "auth" }, brandPanel, h("main", { class: "auth-form" }, form,
       h("p", { class: "foot", text: "Fonctionne hors connexion après la première ouverture. Vos saisies sont conservées sur l'appareil et envoyées dès le retour d'Internet." }))));
   }
