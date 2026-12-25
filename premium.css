@@ -117,3 +117,6 @@ html:root body .tile.tile-fix .num { color:var(--heart) !important; }
 body main#main .hero { margin-left:0; margin-right:0; }
 body .membres .m-hero .sub { color:#fff; opacity:.85; }
 body .form-actions { bottom:calc(84px + env(safe-area-inset-bottom,0px)); border-radius:var(--r-lg); background:var(--card); border:1px solid var(--line); padding:8px 10px; box-shadow:var(--lift); }
+body .membres .segmented { overflow-x:auto; scrollbar-width:none; justify-content:flex-start; }
+body .membres .segmented::-webkit-scrollbar { display:none; }
+body .membres .segmented button { flex:0 0 auto; white-space:nowrap; padding:9px 14px; }

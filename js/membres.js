@@ -65,7 +65,7 @@
     }
 
     function tabs() {
-      var names = [["tableau", "Tableau"], ["serviteurs", "Serviteurs"], ["membres", "Membres"]];
+      var names = [["tableau", "Tableau"], ["serviteurs", "Serviteurs"], ["membres", "Membres"], ["orphelins", "Orphelins"], ["completer", "À compléter"]];
       return h("div", { class: "segmented", role: "group", "aria-label": "Vues des membres" }, names.map(function (t) {
         return h("button", { type: "button", class: st.tab === t[0] ? "on" : "", "aria-pressed": String(st.tab === t[0]), text: t[1],
           onclick: function () { st.tab = t[0]; st.detail = null; st.mode = null; draw(); } });
@@ -140,6 +140,41 @@
       }).filter(Boolean);
       var add = (isAdmin || myCom) ? h("button", { type: "button", class: "btn primary", text: "+ Nouveau membre", onclick: function () { st.mode = { kind: "person", id: null }; draw(); } }) : null;
       return [h("div", { class: "actions" }, add)].concat(groups.length ? groups : [h("p", { class: "empty", text: "Aucun membre à afficher avec ces filtres." })]);
+    }
+
+    function viewOrphelins() {
+      var list = st.data.people.filter(function (p) { return p.categorie === "orphelin" && inCom(p.community_id) && matches(p); });
+      var groups = (ctx.communities || []).filter(function (c) { return inCom(c.id); }).map(function (c) {
+        var items = list.filter(function (p) { return p.community_id === c.id; });
+        if (!items.length) return null;
+        return groupBlock(c.name, items.length, "orphelin", items.map(function (p) {
+          var parent = p.pere_id && byId(p.pere_id) ? "Parent : " + fullName(byId(p.pere_id)) : "Parent non renseigné";
+          var sub = [p.age_declare ? p.age_declare + " ans" : "Âge non renseigné", parent].join(" · ");
+          return personCard(p, sub, []);
+        }));
+      }).filter(Boolean);
+      var notice = h("p", { class: "notice", text: "Les orphelins font partie des membres du district. Ils ne peuvent pas être exclus de la liste." });
+      return [notice].concat(groups.length ? groups : [h("p", { class: "empty", text: "Aucun orphelin à afficher avec ces filtres." })]);
+    }
+
+    function missingSacraments(p) {
+      return SACRAMENTS.filter(function (sc) {
+        return !st.data.sacs.some(function (s) { return s.person_id === p.id && s.sacrament === sc[0] && s.event_date && s.verification_status !== "to_confirm"; });
+      }).map(function (sc) { return sc[1]; });
+    }
+
+    function viewACompleter() {
+      var list = st.data.people.filter(function (p) { return !p.date_deces && inCom(p.community_id) && matches(p) && missingSacraments(p).length; });
+      var groups = (ctx.communities || []).filter(function (c) { return inCom(c.id); }).map(function (c) {
+        var items = list.filter(function (p) { return p.community_id === c.id; });
+        if (!items.length) return null;
+        return groupBlock(c.name, items.length, "fiche", items.map(function (p) {
+          var tags = missingSacraments(p).map(function (x) { return h("span", { class: "pill dec", text: "À compléter : " + x }); });
+          return personCard(p, "", tags);
+        }));
+      }).filter(Boolean);
+      var notice = h("p", { class: "notice", text: list.length + " personne(s) avec un historique religieux incomplet ou non vérifié." });
+      return [notice].concat(groups.length ? groups : [h("p", { class: "empty", text: "Tous les historiques sont complets avec ces filtres." })]);
     }
 
     function openDetail(id) { st.detail = id; st.mode = null; draw(); }
@@ -280,7 +315,8 @@
 
     function refresh() {
       if (!results) return draw();
-      var nodes = flat(st.tab === "serviteurs" ? viewServiteurs() : viewMembres());
+      var view = st.tab === "serviteurs" ? viewServiteurs : st.tab === "orphelins" ? viewOrphelins : st.tab === "completer" ? viewACompleter : viewMembres;
+      var nodes = flat(view());
       results.replaceChildren.apply(results, nodes);
     }
 
