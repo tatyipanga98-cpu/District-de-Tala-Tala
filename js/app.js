@@ -113,19 +113,30 @@
       if (isAdmin() || isCommunity()) items.push(["membres", "Membres"]);
     }
     if (!isObserver()) items.push(["account", "Compte"]);
-    function item(it) {
-      var active = state.screen === it[0] || (state.screen === "detail" && it[0] === "reports");
-      return h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
+    /* Un seul bouton lumineux : il ouvre les destinations en rosace. */
+    var bar, orb;
+    var current = items.filter(function (it) { return it[0] === state.screen || (state.screen === "detail" && it[0] === "reports"); })[0];
+    function toggle(open) {
+      bar.classList.toggle("open", open);
+      orb.setAttribute("aria-expanded", String(open));
+      orb.setAttribute("aria-label", open ? "Fermer le menu" : "Ouvrir le menu");
     }
-    if (items.length <= 5) return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(item));
-    var order = ["home", "reports", "form", "membres", "review", "stats", "account"];
-    var main = items.slice().sort(function (a, b) { return order.indexOf(a[0]) - order.indexOf(b[0]); }).slice(0, 4);
-    var rest = items.filter(function (it) { return main.indexOf(it) < 0; });
-    var here = rest.some(function (it) { return it[0] === state.screen; });
-    var bar;
-    var plus = h("button", { type: "button", class: "plus" + (here ? " active" : ""), "aria-expanded": "false",
-      onclick: function () { plus.setAttribute("aria-expanded", String(bar.classList.toggle("open"))); } }, navIcon("plus"), h("span", { text: "Plus" }));
-    bar = h("nav", { class: "bottom", "aria-label": "Navigation" }, main.map(item), h("div", { class: "more-sheet" }, rest.map(item)), plus);
+    var petals = items.map(function (it, i) {
+      var on = current === it;
+      var a = (i / items.length) * 2 * Math.PI - Math.PI / 2;
+      var b = h("button", { type: "button", class: "petal" + (on ? " active" : ""), "aria-current": on ? "page" : null,
+        onclick: function () { toggle(false); go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
+      b.style.setProperty("--x", Math.cos(a).toFixed(4));
+      b.style.setProperty("--y", Math.sin(a).toFixed(4));
+      b.style.setProperty("--d", (i * 35) + "ms");
+      return b;
+    });
+    var wheel = h("div", { class: "wheel", onclick: function (e) { if (e.target === e.currentTarget) toggle(false); } },
+      h("div", { class: "rose" }, h("img", { class: "hub", src: "icons/logo.png", alt: "" }), petals));
+    orb = h("button", { type: "button", class: "orb", "aria-expanded": "false", "aria-label": "Ouvrir le menu",
+      onclick: function () { toggle(!bar.classList.contains("open")); } },
+      h("span", { class: "orb-icon" }, navIcon(current ? current[0] : "home")), h("span", { class: "orb-close", "aria-hidden": "true", text: "×" }));
+    bar = h("nav", { class: "bottom orbital", "aria-label": "Navigation", onkeydown: function (e) { if (e.key === "Escape") { toggle(false); orb.focus(); } } }, wheel, orb);
     return bar;
   }
   /* Date et heure en temps réel (horloge de l'appareil, fonctionne hors connexion). */

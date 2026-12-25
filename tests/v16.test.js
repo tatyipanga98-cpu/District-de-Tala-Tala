@@ -110,6 +110,7 @@ const rep = (id, d, t, rc, st = 'submitted') => ({ id, report_code: 'TT-2026-000
     check('observateur : accueil du district', txt.includes('District de Tala-Tala'));
     check('observateur : aucune action de rédaction sur l\'accueil', !txt.includes('Rédiger le rapport') && !txt.includes('À traiter'));
     check('observateur : constat sur les fiches en cours', txt.includes('en cours de traitement dans le district'));
+    await o.p.locator('nav.bottom .orb').click(); await o.p.waitForTimeout(700);
     const navTxt = await o.p.locator('nav.bottom').innerText();
     check('observateur : navigation Accueil / Activités / Stats / Compte', ['Accueil', 'Activités', 'Stats', 'Compte'].every(l => navTxt.includes(l)) && !navTxt.includes('Nouvelle'));
     await navTo(o.p, 'Activités');
