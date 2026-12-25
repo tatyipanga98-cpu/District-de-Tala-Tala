@@ -87,6 +87,7 @@
         sync));
   }
   var NAV_ICONS = {
+    plus: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
     home: '<path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
     reports: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
@@ -112,10 +113,20 @@
       if (isAdmin() || isCommunity()) items.push(["membres", "Membres"]);
     }
     if (!isObserver()) items.push(["account", "Compte"]);
-    return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(function (it) {
+    function item(it) {
       var active = state.screen === it[0] || (state.screen === "detail" && it[0] === "reports");
       return h("button", { type: "button", class: active ? "active" : "", "aria-current": active ? "page" : null, onclick: function () { go(it[0], {}); } }, navIcon(it[0]), h("span", { text: it[0] === "stats" ? "Stats" : it[1] }));
-    }));
+    }
+    if (items.length <= 5) return h("nav", { class: "bottom", "aria-label": "Navigation" }, items.map(item));
+    var order = ["home", "reports", "form", "membres", "review", "stats", "account"];
+    var main = items.slice().sort(function (a, b) { return order.indexOf(a[0]) - order.indexOf(b[0]); }).slice(0, 4);
+    var rest = items.filter(function (it) { return main.indexOf(it) < 0; });
+    var here = rest.some(function (it) { return it[0] === state.screen; });
+    var bar;
+    var plus = h("button", { type: "button", class: "plus" + (here ? " active" : ""), "aria-expanded": "false",
+      onclick: function () { plus.setAttribute("aria-expanded", String(bar.classList.toggle("open"))); } }, navIcon("plus"), h("span", { text: "Plus" }));
+    bar = h("nav", { class: "bottom", "aria-label": "Navigation" }, main.map(item), h("div", { class: "more-sheet" }, rest.map(item)), plus);
+    return bar;
   }
   /* Date et heure en temps réel (horloge de l'appareil, fonctionne hors connexion). */
   function clockParts() {
@@ -206,6 +217,7 @@
       h("p", { class: "motto", text: "Huit communautés, un seul district" }));
     TT.replaceAll(root, h("div", { class: "auth" }, brandPanel, h("main", { class: "auth-form" }, form,
       h("p", { class: "foot", text: "Fonctionne hors connexion après la première ouverture. Vos saisies sont conservées sur l'appareil et envoyées dès le retour d'Internet." }))));
+    if (window.TTPremium && window.TTPremium.sky) window.TTPremium.sky(brandPanel);
   }
 
   function showPasswordChange(reason) {
@@ -384,6 +396,17 @@
       h("p", { class: "muted", text: TT.ROLES[role()] + (D.profile.community_id ? " · " + D.communityName(D.profile.community_id) : "") }),
       h("p", { class: "month", text: monthName.charAt(0).toUpperCase() + monthName.slice(1) + " " + y })));
     var info = window.TTSchedule ? TTSchedule.lastSlot(new Date()) : null;
+    if (info && window.TTPremium && window.TTPremium.constellation) {
+      var sentIds = {};
+      D.viewReports().filter(function (r) { return TTSchedule.matches(r, info, typeLabelOf); })
+        .forEach(function (r) { if (r.status !== "draft" && r.status !== "needs_correction") sentIds[r.community_id] = true; });
+      var list = D.communities.filter(function (c) { return c.active !== false; });
+      var own = isCommunity() ? D.profile.community_id : null;
+      if (list.length) {
+        blocks[0].appendChild(window.TTPremium.constellation(list, sentIds, own));
+        blocks[0].appendChild(h("p", { class: "slot", text: own ? "Votre lumière s'allume quand votre rapport est transmis." : "Une lumière s'allume à chaque rapport transmis." }));
+      }
+    }
     if (info) blocks.push(isCommunity() ? weekBlock(info) : districtBlock(info));
     var pend = D.queue.length;
     if (pend) {
@@ -400,7 +423,7 @@
     if (isCommunity()) tiles = [["Brouillons", count("draft")], ["À corriger", count("needs_correction")], ["Transmis", count("submitted") + count("in_control") + count("checked")], ["Validés", count("validated")]];
     else tiles = [["À contrôler", count("submitted") + count("in_control")], ["À valider", count("checked")], ["À corriger", count("needs_correction")], ["Validés", count("validated")]];
     blocks.push(h("section", { class: "tiles" }, tiles.map(function (t) {
-      return h("button", { class: "tile tile-" + ({ "Brouillons": "draft", "À corriger": "fix", "Transmis": "sent", "Validés": "ok", "À contrôler": "sent", "À valider": "val" }[t[0]] || "sent"), type: "button", onclick: function () { go(isCommunity() ? "reports" : "review", {}); } }, h("span", { class: "num", text: String(t[1]) }), h("span", { class: "lbl", text: t[0] }));
+      return h("button", { class: "tile tile-" + ({ "Brouillons": "draft", "À corriger": "fix", "Transmis": "sent", "Validés": "ok", "À contrôler": "sent", "À valider": "val" }[t[0]] || "sent"), type: "button", onclick: function () { go(isCommunity() ? "reports" : "review", {}); } }, h("span", { class: "num", text: String(t[1]) }), h("span", { class: "lbl", text: t[0] }), t[1] ? null : h("span", { class: "calm", text: "Rien en attente" }));
     })));
     blocks.push(moneyBlock(st, y, m));
     if (isAdmin()) blocks.push(h("section", { class: "card" }, h("h3", { text: "Comptes du district" }),
