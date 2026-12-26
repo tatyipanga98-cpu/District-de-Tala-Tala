@@ -49,7 +49,7 @@
       if (p.state === "lit") { lit++; el("line", { x1: Math.cos(p.a) * 52, y1: Math.sin(p.a) * 52, x2: p.x, y2: p.y, class: "thread d" + (i % 8) }, svg); }
     });
     pts.forEach(function (p, i) {
-      var g = el("g", { class: "light " + p.state + (own === p.c.id ? " own" : "") + " d" + (i % 8) }, svg);
+      var g = el("g", { "data-c": p.c.id, class: "light " + p.state + (own === p.c.id ? " own" : "") + " d" + (i % 8) }, svg);
       if (p.state === "lit") el("circle", { cx: p.x, cy: p.y, r: 19, class: "halo" }, g);
       el("circle", { cx: p.x, cy: p.y, r: 8, class: "core" }, g);
       var cos = Math.cos(p.a), sin = Math.sin(p.a), side = Math.abs(cos) < 0.3 ? "middle" : cos > 0 ? "start" : "end";
@@ -87,5 +87,57 @@
       requestAnimationFrame(frame);
     })();
   }
-  window.TTPremium = { rays: rays, welcome: welcome, constellation: constellation, sky: sky };
+  /* Une lumière quitte le bas de l'écran et va allumer la communauté dont le rapport vient d'arriver. */
+  function celebrate(o) {
+    var old = document.querySelector(".arrival"); if (old) old.remove();
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var before = {}; Object.keys(o.sent).forEach(function (k) { if (o.arrived.indexOf(k) < 0) before[k] = true; });
+    var box = document.createElement("div"); box.className = "arrival";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", o.title + " : " + o.text);
+    var svg = constellation(o.communities, before, o.own);
+    var title = document.createElement("h2"); title.textContent = o.title;
+    var who = document.createElement("p"); who.className = "who"; who.textContent = o.text;
+    var note = document.createElement("p"); note.className = "note"; note.textContent = o.note;
+    var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn"; btn.textContent = "Continuer";
+    var back = document.activeElement;
+    function close() { document.removeEventListener("keydown", key); box.remove(); if (back && back.isConnected) back.focus(); }
+    function key(e) { if (e.key === "Escape") close(); else if (e.key === "Tab") { e.preventDefault(); btn.focus(); } }
+    btn.addEventListener("click", close); document.addEventListener("keydown", key);
+    box.append(svg, title, who, note, btn);
+    document.body.appendChild(box); sky(box); btn.focus();
+
+    function ignite(g) {
+      var core = g.querySelector(".core"), x = +core.getAttribute("cx"), y = +core.getAttribute("cy");
+      g.setAttribute("class", "light lit arrived" + (o.own ? " own" : ""));
+      if (!g.querySelector(".halo")) g.insertBefore(el("circle", { cx: x, cy: y, r: 19, class: "halo" }), core);
+      el("circle", { cx: x, cy: y, r: 12, class: "wave" }, g);
+      var len = Math.hypot(x, y) || 1;
+      svg.insertBefore(el("line", { x1: x / len * 52, y1: y / len * 52, x2: x, y2: y, class: "thread" }), svg.querySelector(".light"));
+      var count = svg.querySelector(".count"), cap = svg.querySelector(".cap");
+      if (o.own) { count.textContent = "\u2713"; cap.textContent = "transmis"; }
+      else count.textContent = svg.querySelectorAll(".light.lit").length + "/" + o.communities.length;
+    }
+    o.arrived.filter(function (id, i) { return o.arrived.indexOf(id) === i; }).forEach(function (id, i) {
+      var g = [].filter.call(svg.querySelectorAll("[data-c]"), function (n) { return n.getAttribute("data-c") === String(id); })[0];
+      if (!g) return;
+      if (still) { ignite(g); return; }
+      var core = g.querySelector(".core"), x = +core.getAttribute("cx"), y = +core.getAttribute("cy");
+      var trail = [0, 1, 2, 3, 4, 5].map(function (k) { return el("circle", { r: 7 - k, class: "comet", opacity: 0 }, svg); });
+      var start = null, wait = 450 + i * 280, dur = 1100;
+      (function step(t) {
+        if (!box.isConnected) return;
+        if (start === null) start = t;
+        var p = (t - start - wait) / dur;
+        trail.forEach(function (c, k) {
+          var q = Math.max(0, Math.min(1, p - k * .045)), e = q < .5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2, m = 1 - e;
+          c.setAttribute("cx", 2 * m * e * (-x * .6) + e * e * x);
+          c.setAttribute("cy", m * m * 210 + 2 * m * e * 40 + e * e * y);
+          c.setAttribute("opacity", p > 0 && p < 1 ? 1 - k * .16 : 0);
+        });
+        if (p < 1) { requestAnimationFrame(step); return; }
+        trail.forEach(function (c) { c.remove(); }); ignite(g);
+      })(performance.now());
+    });
+  }
+  window.TTPremium = { celebrate: celebrate, rays: rays, welcome: welcome, constellation: constellation, sky: sky };
 })();

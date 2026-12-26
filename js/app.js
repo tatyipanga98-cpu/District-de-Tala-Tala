@@ -170,7 +170,8 @@
     D.online = true;
     await D.sync();
     try { await D.loadRef(); } catch (e) {}
-    TT.toast(D.pendingCount() ? "Certains éléments n'ont pas pu être envoyés." : "Synchronisé.", D.pendingCount() ? "bad" : "good");
+    var why = (D.queue.find(function (q) { return q.state === "error" && q.error; }) || {}).error;
+    TT.toast(D.pendingCount() ? "Certains éléments n'ont pas pu être envoyés." + (why ? " Motif : " + why : "") : "Synchronisé.", D.pendingCount() ? "bad" : "good");
     render();
   }
   async function endSession(message, kind) {
@@ -307,12 +308,16 @@
   /* Premier bloc : l'état de la semaine (rapporteur). */
   function weekBlock(info) {
     var mine = D.viewReports().filter(function (r) { return TTSchedule.matches(r, info, typeLabelOf); });
-    var sent = mine.filter(function (r) { return r.status !== "draft" && r.status !== "needs_correction"; })[0];
+    var sent = mine.filter(received)[0];
+    var waiting = mine.filter(function (r) { return (r._local || r._unsent) && r.status === "submitted"; })[0];
     var draft = mine.filter(function (r) { return r.status === "draft" || r.status === "needs_correction"; })[0];
     var late = TTSchedule.isLate(info, new Date());
     var what = "Service divin du " + info.day + " " + dayMonth(info.date);
     if (sent) {
       return h("section", { class: "card service ok" }, h("h3", { text: what }), h("p", { text: "Le rapport est transmis. Merci." }));
+    }
+    if (waiting) {
+      return h("section", { class: "card service" }, h("h3", { text: what }), h("p", { text: "Le rapport est sur cet appareil et attend encore d'être reçu par le serveur." }));
     }
     var types = D.types.filter(function (x) { return x.active && /^service divin ordinaire/i.test(x.label); });
     var action = function () {
@@ -333,9 +338,7 @@
   /* Deuxième bloc : tableau de bord des communautés (commission et administrateur). */
   function districtBlock(info) {
     var comms = D.communities.filter(function (c) { return c.active !== false; });
-    var reps = D.viewReports().filter(function (r) { return TTSchedule.matches(r, info, typeLabelOf); });
-    var sentIds = {};
-    reps.forEach(function (r) { if (r.status !== "draft") sentIds[r.community_id] = true; });
+    var sentIds = slotSent(info);
     var missing = comms.filter(function (c) { return !sentIds[c.id]; });
     var x = comms.length - missing.length;
     var many = comms.length > 1;
@@ -393,6 +396,32 @@
     document.body.appendChild(back);
   }
 
+  /* Communautés dont le rapport du dernier service est parti (la file en attente ne compte pas). */
+  function received(r) { return !r._local && !r._unsent && r.status !== "draft" && r.status !== "needs_correction"; }
+  function slotSent(info) {
+    var ids = {};
+    D.viewReports().filter(function (r) { return TTSchedule.matches(r, info, typeLabelOf); })
+      .forEach(function (r) { if (received(r)) ids[r.community_id] = true; });
+    return ids;
+  }
+  /* Envoi en scène : seulement après la réponse du serveur. */
+  window.addEventListener("tt:transmitted", function (ev) {
+    if (!D.profile || !window.TTPremium || !window.TTPremium.celebrate || !window.TTSchedule) return;
+    var list = D.communities.filter(function (c) { return c.active !== false; });
+    var info = TTSchedule.lastSlot(new Date());
+    var arrived = ev.detail.filter(function (r) { return list.some(function (c) { return c.id === r.community_id; }); });
+    if (!arrived.length) return;
+    var inSlot = arrived.every(function (r) { return TTSchedule.matches(r, info, typeLabelOf); });
+    var ids = arrived.map(function (r) { return r.community_id; });
+    var names = ids.filter(function (id, i) { return ids.indexOf(id) === i; }).map(function (id) { return D.communityName(id); });
+    window.TTPremium.celebrate({
+      communities: list, sent: info ? slotSent(info) : {}, arrived: ids, own: isCommunity() ? D.profile.community_id : null,
+      title: arrived.length > 1 ? arrived.length + " rapports reçus" : "Rapport reçu",
+      text: names.join(", "),
+      note: inSlot ? "La lumière est allumée sur la constellation." : "Bien reçu par le serveur. La constellation de l'accueil suit uniquement le dernier service divin."
+    });
+  });
+
   /* ---------- Accueil ---------- */
   function homeScreen() {
     var rs = D.viewReports(), count = function (s) { return rs.filter(function (r) { return r.status === s; }).length; };
@@ -408,9 +437,7 @@
       h("p", { class: "month", text: monthName.charAt(0).toUpperCase() + monthName.slice(1) + " " + y })));
     var info = window.TTSchedule ? TTSchedule.lastSlot(new Date()) : null;
     if (info && window.TTPremium && window.TTPremium.constellation) {
-      var sentIds = {};
-      D.viewReports().filter(function (r) { return TTSchedule.matches(r, info, typeLabelOf); })
-        .forEach(function (r) { if (r.status !== "draft" && r.status !== "needs_correction") sentIds[r.community_id] = true; });
+      var sentIds = slotSent(info);
       var list = D.communities.filter(function (c) { return c.active !== false; });
       var own = isCommunity() ? D.profile.community_id : null;
       if (list.length) {
@@ -422,9 +449,11 @@
     var pend = D.queue.length;
     if (pend) {
       var bad = D.queue.filter(function (q) { return q.state !== "pending"; }).length;
+      var reason = (D.queue.find(function (q) { return q.state === "error" && q.error; }) || {}).error;
       blocks.push(h("section", { class: "card alert" },
         h("h3", { text: pend + " élément(s) en attente d'envoi" }),
         h("p", { class: "muted", text: bad ? bad + " nécessite(nt) votre attention (erreur ou conflit)." : (D.online ? "Envoi en cours ou prêt à partir." : "Ils partiront dès le retour d'Internet.") }),
+        reason ? h("p", { text: "Motif : " + reason }) : null,
         h("div", { class: "row" },
           h("button", { class: "btn primary", type: "button", onclick: manualSync, text: "Envoyer maintenant" }),
           h("button", { class: "btn ghost", type: "button", onclick: function () { state.listFilter = { status: "", community: "", month: "" }; go("reports"); }, text: "Voir" }))));

@@ -76,7 +76,7 @@
       } else if (q.kind === "update") {
         var r = byId[q.reportId];
         if (r) {
-          Object.assign(r, q.patch); if (q.wantStatus) r.status = q.wantStatus;
+          Object.assign(r, q.patch); if (q.wantStatus) { r.status = q.wantStatus; r._unsent = true; }
           r._sync = q.state; r._qid = q.qid; r._err = q.error; r._errKind = q.errorKind; r._pendingEdit = true;
           if (q.addOfficiants) r.report_officiants = q.addOfficiants;
           if (q.addActs) r.religious_acts = q.addActs;
@@ -173,6 +173,8 @@
     }
     if (q.kind === "insert" && res && res.id) q.reportId = res.id;
     if (q.kind === "update" && res && res.updated_at) q.base_updated_at = res.updated_at;
+    // Le serveur a accepté une transmission : on la note pour l'annoncer à l'écran.
+    if (q.wantStatus === "submitted" && !(res && res.status === "draft")) confirmed.push({ id: q.reportId, fields: q.kind === "insert" ? q.payload : null });
     await remove(q);
   }
 
@@ -182,7 +184,15 @@
     if (retryTimer || !navigator.onLine) return;
     retryTimer = setTimeout(function () { retryTimer = null; D.sync(); }, 8000);
   }
-  var again = false;
+  var again = false, confirmed = [];
+  function announce() {
+    var list = confirmed.map(function (c) {
+      var r = D.reports.find(function (x) { return x.id === c.id; }) || c.fields;
+      return r && { community_id: r.community_id, activity_date: r.activity_date, activity_type_id: r.activity_type_id };
+    }).filter(Boolean);
+    confirmed = [];
+    if (list.length && typeof CustomEvent === "function" && window.dispatchEvent) window.dispatchEvent(new CustomEvent("tt:transmitted", { detail: list }));
+  }
   D.sync = async function () {
     if (!A.session()) return;
     if (D.syncing) { again = true; return; } // demande pendant un envoi : on rejoue à la fin
@@ -204,7 +214,7 @@
       }
       if (D.online) { try { await D.loadReports(); } catch (e) { if (!e.isNetwork) D.lastError = TT.friendly(e); } }
     } finally {
-      D.syncing = false; emit();
+      D.syncing = false; emit(); announce();
       if (again && D.online) { again = false; D.sync(); }
     }
   };
